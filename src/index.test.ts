@@ -1774,6 +1774,50 @@ describe('fetchArticle', () => {
     expect(r.err).toBeUndefined()
   })
 
+  const partialEnvs: Array<[string, Bindings]> = [
+    ['only CF_ACCOUNT_ID', { CF_ACCOUNT_ID: 'acc-123' } as Bindings],
+    [
+      'only BROWSER_RENDERING_API_TOKEN',
+      { BROWSER_RENDERING_API_TOKEN: 'br-token' } as Bindings,
+    ],
+  ]
+  for (const [label, partialEnv] of partialEnvs) {
+    it(`warns once and fails the fetch when ${label} is set (#476)`, async () => {
+      let brCalled = false
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const u = input.toString()
+        if (u.includes('/browser-rendering/markdown')) brCalled = true
+        return new Response('rate', { status: 429 })
+      })
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      const r = await fetchArticle(
+        'https://example.com/p?token=secret',
+        partialEnv,
+      )
+
+      expect(brCalled).toBe(false)
+      expect(r.md).toBe('')
+      expect(r.err).toContain('jina 429')
+      const lines = warn.mock.calls.map((c) => c.join(' '))
+      expect(lines).toEqual([
+        'browser-rendering fallback skipped: CF_ACCOUNT_ID and BROWSER_RENDERING_API_TOKEN must both be set',
+      ])
+    })
+  }
+
+  it('does not warn when neither browser-rendering secret is set (#476)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => new Response('rate', { status: 429 }),
+    )
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const r = await fetchArticle('https://example.com/p', jinaOnlyEnv)
+
+    expect(r.md).toBe('')
+    expect(warn).not.toHaveBeenCalled()
+  })
+
   it('does not log the full clip URL on browser-rendering fallback (#224)', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const u = input.toString()
