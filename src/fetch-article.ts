@@ -196,6 +196,17 @@ export async function fetchArticle(
     }
   }
 
+  // 片方だけ設定 = secret の投入漏れ (#476)。両方未設定は機能 OFF の正常系なので
+  // 警告しない。ログには設定名のみ載せる (secret 値・URL は載せない, ADR 0012)。
+  if (
+    retryableFailure &&
+    Boolean(env.CF_ACCOUNT_ID) !== Boolean(env.BROWSER_RENDERING_API_TOKEN)
+  ) {
+    console.warn(
+      'browser-rendering fallback skipped: CF_ACCOUNT_ID and BROWSER_RENDERING_API_TOKEN must both be set',
+    )
+  }
+
   return { md: '', err: lastErr ?? 'fetch failed' }
 }
 
