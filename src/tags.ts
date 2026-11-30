@@ -33,7 +33,10 @@ const DEFAULT_HOST_TAG_RULES: ReadonlyArray<[string, string]> = [
 // 戻り値が空文字なら呼び出し側で捨てる。
 export function normalizeTag(input: string): string {
   if (input.length > MAX_TAG_INPUT_LENGTH) return ''
+  // 文字種の絞り込み前に NFC へ統一する (濁点が結合文字に分解された NFD 入力を
+  // 合成形と同じタグとして扱う, #478)。
   const collapsed = input
+    .normalize('NFC')
     .trim()
     .toLowerCase()
     .replace(/\s+/g, '-')

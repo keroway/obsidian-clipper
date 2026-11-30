@@ -1467,6 +1467,23 @@ describe('mergeTags', () => {
     const huge = 'a'.repeat(5_000_000)
     expect(mergeTags(['clipped', huge])).toEqual(['clipped'])
   })
+
+  /// #478: 合成形 (NFC) と分解形 (NFD) の同一タグが別枠を使わないこと。
+  it('treats NFC and NFD forms of the same tag as one', () => {
+    const guide = 'ガイド'
+    const out = mergeTags([
+      'clipped',
+      guide,
+      guide.normalize('NFD'),
+      'a',
+      'b',
+      'c',
+      'd',
+      'e',
+      'f',
+    ])
+    expect(out).toEqual(['clipped', guide, 'a', 'b', 'c', 'd', 'e', 'f'])
+  })
 })
 
 describe('hostTagsFor', () => {
