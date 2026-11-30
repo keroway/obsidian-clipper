@@ -1,18 +1,10 @@
-// This file declares the global Cloudflare.Env interface used by
-// @cloudflare/vitest-pool-workers for binding types in tests.
-// It mirrors the Bindings type declared in src/index.ts.
-declare namespace Cloudflare {
-  interface Env {
-    VAULT: R2Bucket
-    AI: Ai
-    SHARED_SECRET: string
-    VAULT_PREFIX: string
-    INBOX_FOLDER: string
-    ENABLE_SUMMARY: string
-    SUMMARY_MODEL: string
-    JINA_API_KEY?: string
-    SUMMARY_PROVIDER?: string
-    ANTHROPIC_API_KEY?: string
-    ANTHROPIC_MODEL?: string
+// cloudflare:test の env 型 (Cloudflare.Env) を宣言する手書きファイル (wrangler types の生成物ではない)。
+// @cloudflare/vitest-plugin のテストが env 経由で参照するバインディング型で、
+// src/bindings.ts の Bindings を継承するため、キーの手動同期は不要。
+import type { Bindings } from './src/bindings'
+
+declare global {
+  namespace Cloudflare {
+    interface Env extends Bindings {}
   }
 }

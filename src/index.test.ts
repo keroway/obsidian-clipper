@@ -4205,9 +4205,9 @@ describe('POST /clip - auto tagging', () => {
   /// 「通知が来ない」を合格と読み違える（実際、最初はそうなっていて
   /// 通知処理を消す変異が素通りした）。
   it('notifies the webhook when auto-tagging fails', async () => {
-    // `cloudflare:test` の `env` は wrangler.test.jsonc の vars から型が
-    // 生成されるため、そこに無いキー（本番のみの NOTIFY_WEBHOOK_URL 等）は
-    // 型に現れない。テスト内で注入するのでここだけ緩めた型で見る。
+    // `cloudflare:test` の `env` の型は worker-configuration.d.ts の
+    // Cloudflare.Env (src/bindings.ts の Bindings を継承) で決まる。
+    // ここでは AI を差し替えるため、緩めた型で見る。
     const testEnv = env as typeof env & {
       NOTIFY_WEBHOOK_URL?: string
       ENABLE_AUTO_TAGS?: string
