@@ -100,7 +100,7 @@ export async function saveTextClip(
   // 明示 title → 本文の最初の非空行 (見出し記号は除去) → note の順で有効タイトルを決め、
   // ファイル名 (slug) と保存ノートの source_title / 見出しの両方に同じ値を使う (#268)。
   const firstLine = bodyText
-    .split('\n')
+    .split(/\r\n|\r|\n/)
     .find((l) => l.trim().length > 0)
     ?.trim()
     .replace(/^#{1,6}\s+/, '')
