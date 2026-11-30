@@ -75,12 +75,18 @@ type ModelResult = {
   error?: string
 }
 
-function parseArgs(argv: string[]): { models: string[]; urls: string[] } {
+function parseArgs(argv: string[]): {
+  models: string[]
+  urls: string[]
+  modelsSpecified: boolean
+} {
   const urls: string[] = []
   let models = DEFAULT_CANDIDATE_MODELS
+  let modelsSpecified = false
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--models') {
+      modelsSpecified = true
       models = (argv[++i] ?? '')
         .split(',')
         .map((s) => s.trim())
@@ -89,7 +95,7 @@ function parseArgs(argv: string[]): { models: string[]; urls: string[] } {
       urls.push(a)
     }
   }
-  return { models, urls }
+  return { models, urls, modelsSpecified }
 }
 
 // sample-articles.txt から URL を読む (# 始まりはコメント、空行は無視)。
@@ -454,7 +460,18 @@ async function main() {
     process.exit(1)
   }
 
-  const { models, urls: argUrls } = parseArgs(process.argv.slice(2))
+  const {
+    models,
+    urls: argUrls,
+    modelsSpecified,
+  } = parseArgs(process.argv.slice(2))
+  // 明示した --models から候補が 1 件も得られないときは、記事取得に進まず引数エラーにする (#480)
+  if (modelsSpecified && models.length === 0) {
+    console.error(
+      '--models に有効なモデル ID がありません。カンマ区切りで 1 件以上指定してください。',
+    )
+    process.exit(1)
+  }
   const urls = argUrls.length > 0 ? argUrls : await readSampleUrls()
   if (urls.length === 0) {
     console.error(
@@ -488,5 +505,6 @@ export {
   classifyResult,
   fetchMarkdown,
   type ModelResult,
+  parseArgs,
   runModel,
 }

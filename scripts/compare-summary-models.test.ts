@@ -5,8 +5,33 @@ import {
   classifyResult,
   fetchMarkdown,
   type ModelResult,
+  parseArgs,
   runModel,
 } from './compare-summary-models'
+
+describe('parseArgs (#480)', () => {
+  it('--models 省略時は既定候補で modelsSpecified=false', () => {
+    const r = parseArgs(['https://example.com/a'])
+    expect(r.modelsSpecified).toBe(false)
+    expect(r.models.length).toBeGreaterThan(0)
+  })
+
+  it('値のない --models は空配列かつ modelsSpecified=true', () => {
+    const r = parseArgs(['https://example.com/a', '--models'])
+    expect(r.modelsSpecified).toBe(true)
+    expect(r.models).toEqual([])
+  })
+
+  it('空要素だけの --models も空配列になる', () => {
+    expect(parseArgs(['--models', ' , ,']).models).toEqual([])
+  })
+
+  it('--models に値があればその候補を返す', () => {
+    const r = parseArgs(['--models', '@cf/x, @cf/y'])
+    expect(r.models).toEqual(['@cf/x', '@cf/y'])
+    expect(r.modelsSpecified).toBe(true)
+  })
+})
 
 // #164: 本文取得失敗・空要約がエラー0件として集計される不具合の回帰テスト。
 // fetchMarkdown / runModel を通信モックで差し替え、実ネットワークには一切触れない。
