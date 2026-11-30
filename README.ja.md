@@ -410,6 +410,11 @@ Jina Reader や要約の失敗は、URL クリップにおいてもエラース�
 | `SUMMARY_PROVIDER` | `"workers-ai"` | `"workers-ai"` または `"anthropic"`。 |
 | `ANTHROPIC_MODEL` | `"claude-haiku-4-5-20251001"` | Anthropic のモデル ID。 |
 
+タグは固定の `clipped` を含めて合計 **8 件まで**です。切り詰める前に次の優先順位で統合します:
+`clipped` → ホスト名 allowlist タグ → リクエストの手動 `tags` → LLM 生成タグ(手動タグが無いときのみ)。
+手動タグを多く渡すと、上限に達した時点で後ろのものが黙って切り捨てられることがあります。
+最終的なタグ一覧は `/clip` 応答の `tags` に返るので、切り詰めはそこで確認できます。
+
 ### Secrets
 
 | Secret | 必須 | 説明 |
