@@ -31,7 +31,7 @@
   "overrides": {
     "sharp": "0.35.5",
     "nanoid": "^6.0.2",
-    "postcss": "^8.5.32",
+    "postcss": "^8.5.33",
     "source-map-js": "^1.2.2",
     "undici": "^8.12.4",
     "vite": "~8.3.8",
