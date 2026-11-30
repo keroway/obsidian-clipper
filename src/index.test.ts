@@ -5000,6 +5000,22 @@ describe('POST /clip - text/markdown clip', () => {
     expect(content).toMatch(/^# First line$/m)
   })
 
+  it('行区切りが LF・CRLF・単独 CR のどれでも最初の非空行だけをタイトルにする (#479)', async () => {
+    for (const sep of ['\n', '\r\n', '\r']) {
+      const res = await postJson({ text: `日記${sep}本文です` })
+      expect(res.status).toBe(200)
+      const json = (await res.json()) as { path: string }
+      expect(json.path).toContain('日記')
+      expect(json.path).not.toContain('本文です')
+
+      const stored = await env.VAULT.get(json.path)
+      // biome-ignore lint/style/noNonNullAssertion: assertion above guarantees non-null
+      const content = await stored!.text()
+      expect(content).toMatch(/^# 日記$/m)
+      expect(content).toContain('本文です')
+    }
+  })
+
   it('title も本文も無い場合は note を source_title にフォールバックする (#268)', async () => {
     const res = await postJson({ text: '   ', note: 'memo only' })
     expect(res.status).toBe(200)
