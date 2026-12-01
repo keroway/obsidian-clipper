@@ -1,6 +1,5 @@
 import type { Bindings } from './bindings'
 import { MAX_AUTO_TAGS } from './prompts'
-import { hostname } from './url'
 
 const MAX_AUTO_TAGS_TOTAL = 8
 
@@ -107,7 +106,15 @@ export function resolveHostTagRules(
 
 // ホスト名 allowlist 照合。サブドメインも後方一致で拾う (例: foo.hatenablog.com)。
 export function hostTagsFor(url: string, env?: Bindings): string[] {
-  const h = hostname(url)
+  // www. を削らない生のホスト名で照合する。削ると AUTO_TAGS_ALLOWLIST に
+  // www. 付きで書いた設定ホストそのものが一致しない (#497)。既定ルールは
+  // www.zenn.dev のようなサブドメインにもドット境界の後方一致で当たる。
+  let h: string
+  try {
+    h = new URL(url).hostname.toLowerCase()
+  } catch {
+    return []
+  }
   if (!h) return []
   const rules = resolveHostTagRules(env?.AUTO_TAGS_ALLOWLIST)
   const tags: string[] = []
