@@ -22,21 +22,29 @@ export const AUTO_TAG_SYSTEM_PROMPT =
   '記事内容を表すタグを最大3個、半角カンマ区切りで出力してください。' +
   '各タグは小文字の短い英単語または日本語の固有名詞短語にし、説明文や記号は付けず、タグのみを出力してください。'
 
-export function buildSummaryUserPrompt(
-  md: string,
-  title: string | undefined,
-): string {
-  let end = Math.min(md.length, SUMMARY_EXCERPT_LIMIT)
+// プロンプトに載せるタイトルの上限 (#485)。保存する記事タイトルは切り詰めない
+export const SUMMARY_TITLE_LIMIT = 200
+
+function truncateForPrompt(text: string, limit: number): string {
+  let end = Math.min(text.length, limit)
   // 切断位置が上位・下位サロゲートの間なら、孤立上位サロゲートを残さないよう1つ戻す (#409)
-  if (end < md.length) {
-    const last = md.charCodeAt(end - 1)
-    const next = md.charCodeAt(end)
+  if (end < text.length) {
+    const last = text.charCodeAt(end - 1)
+    const next = text.charCodeAt(end)
     if (last >= 0xd800 && last <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
       end -= 1
     }
   }
-  const excerpt = md.slice(0, end)
-  return [title ? `タイトル: ${title}` : '', '本文:', excerpt]
+  return text.slice(0, end)
+}
+
+export function buildSummaryUserPrompt(
+  md: string,
+  title: string | undefined,
+): string {
+  const excerpt = truncateForPrompt(md, SUMMARY_EXCERPT_LIMIT)
+  const promptTitle = title ? truncateForPrompt(title, SUMMARY_TITLE_LIMIT) : ''
+  return [promptTitle ? `タイトル: ${promptTitle}` : '', '本文:', excerpt]
     .filter(Boolean)
     .join('\n')
 }
