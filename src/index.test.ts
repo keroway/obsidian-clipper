@@ -142,6 +142,21 @@ describe('normalizeUrl', () => {
     ).toBe('https://www.example.com/doc?value=a%20b')
   })
 
+  it('keeps query keys that start with a question mark (#502)', () => {
+    expect(normalizeUrl('https://example.com/??utm_source=content')).toBe(
+      'https://example.com/??utm_source=content',
+    )
+    expect(
+      normalizeUrl('https://example.com/?utm_source=tracking&?view=detail'),
+    ).toBe('https://example.com/??view=detail')
+    expect(normalizeUrl('https://example.com/?utm_source=x')).toBe(
+      'https://example.com/',
+    )
+    expect(
+      normalizeUrl('https://example.com/?utm_source=x&?view=detail'),
+    ).not.toBe(normalizeUrl('https://example.com/?view=detail'))
+  })
+
   it('strips gclid', () => {
     const input = 'https://example.com/page?gclid=abc123&q=hello'
     expect(normalizeUrl(input)).toBe('https://example.com/page?q=hello')
