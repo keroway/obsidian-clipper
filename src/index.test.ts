@@ -37,7 +37,11 @@ import {
 } from './note'
 import { notifyWebhook, WEBHOOK_TIMEOUT_MS } from './notify'
 import { buildClipEvent } from './observe'
-import { buildSummaryUserPrompt, SUMMARY_EXCERPT_LIMIT } from './prompts'
+import {
+  buildSummaryUserPrompt,
+  SUMMARY_EXCERPT_LIMIT,
+  SUMMARY_TITLE_LIMIT,
+} from './prompts'
 import {
   autoTagsEnabled,
   hostTagsFor,
@@ -2387,6 +2391,22 @@ describe('buildSummaryUserPrompt（#409: サロゲートペアを分断しない
     const prompt = buildSummaryUserPrompt(md, undefined)
     expect(prompt.endsWith('\u{1F600}')).toBe(true)
     expect(lone.test(prompt)).toBe(false)
+  })
+
+  it('長いタイトルは上限で切り詰め、プロンプト全体を抑える (#485)', () => {
+    const prompt = buildSummaryUserPrompt('body', 't'.repeat(20000))
+    expect(prompt).toBe(
+      `タイトル: ${'t'.repeat(SUMMARY_TITLE_LIMIT)}\n本文:\nbody`,
+    )
+  })
+
+  it('タイトルの切断位置にある絵文字は丸ごと切り落とす (#485)', () => {
+    const title = `${'a'.repeat(SUMMARY_TITLE_LIMIT - 1)}\u{1F600}tail`
+    const prompt = buildSummaryUserPrompt('body', title)
+    expect(lone.test(prompt)).toBe(false)
+    expect(prompt).toContain(
+      `タイトル: ${'a'.repeat(SUMMARY_TITLE_LIMIT - 1)}\n`,
+    )
   })
 })
 
