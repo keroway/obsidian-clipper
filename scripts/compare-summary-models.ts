@@ -87,7 +87,12 @@ function parseArgs(argv: string[]): {
     const a = argv[i]
     if (a === '--models') {
       modelsSpecified = true
-      models = (argv[++i] ?? '')
+      // 直後が記事 URL なら --models の値ではない (#486)。消費せず URL として扱い、
+      // models は空のまま main の引数エラー (#480) に流す。
+      const next = argv[i + 1] ?? ''
+      const value = next.startsWith('http') ? '' : next
+      if (value !== '' || next === '') i++
+      models = value
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean)
