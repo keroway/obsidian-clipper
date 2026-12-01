@@ -181,7 +181,6 @@ export async function saveImageClip(
       })
     }
   }
-  if (wantEmbed) assertEmbeddable(attachmentsFolder)
 
   const buildEmbedNote = async (
     now: Date,
@@ -270,6 +269,10 @@ export async function saveImageClip(
   const uniq = crypto.randomUUID().slice(0, 8)
   const filename = `${stamp}_${slug}_${uniq}.${ext}`
   const key = `${prefix}${attachmentsFolder}/${filename}`
+
+  // 新規保存の経路だけが現在の添付先を使うので、画像 PUT の前にここで検証する。
+  // 重複経路は既存画像から算出した embedTarget を検証する (#494)。
+  if (wantEmbed) assertEmbeddable(attachmentsFolder)
 
   await env.VAULT.put(key, buf, {
     httpMetadata: { contentType: mimeForExt(ext) },

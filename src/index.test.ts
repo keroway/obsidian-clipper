@@ -6083,6 +6083,30 @@ describe('POST /clip - image clip', () => {
     }
   })
 
+  it('重複画像の埋め込みは現在の ATTACHMENTS_FOLDER ではなく既存パスで検証する (#494)', async () => {
+    const first = await postImage({}, 'dup-494.png', pngBytes(94))
+    expect(first.status).toBe(200)
+    const firstJson = (await first.json()) as { path: string }
+
+    const testEnv = env as typeof env & { ATTACHMENTS_FOLDER?: string }
+    const original = testEnv.ATTACHMENTS_FOLDER
+    testEnv.ATTACHMENTS_FOLDER = 'Screens#shots'
+    try {
+      const res = await postImage({ embed: '1' }, 'dup-494.png', pngBytes(94))
+      expect(res.status).toBe(200)
+      const json = (await res.json()) as {
+        duplicate: boolean
+        embedded: boolean
+        path: string
+      }
+      expect(json.duplicate).toBe(true)
+      expect(json.embedded).toBe(true)
+      expect(json.path).toBe(firstJson.path)
+    } finally {
+      testEnv.ATTACHMENTS_FOLDER = original
+    }
+  })
+
   it('tags の要素数が上限を超える multipart は画像 PUT 前に 413 を返す (#274)', async () => {
     const putSpy = vi.spyOn(env.VAULT, 'put')
     const tooMany = Array.from(
