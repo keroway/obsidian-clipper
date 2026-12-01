@@ -1548,6 +1548,24 @@ describe('hostTagsFor', () => {
     expect(hostTagsFor('https://sub.foo.test/a', env)).toEqual(['bar'])
   })
 
+  it('matches a www-prefixed allowlist host and its subdomains (#497)', () => {
+    const env = {
+      AUTO_TAGS_ALLOWLIST: 'www.example.com:demo',
+    } as unknown as Bindings
+    expect(hostTagsFor('https://www.example.com/article', env)).toEqual([
+      'demo',
+    ])
+    expect(hostTagsFor('https://docs.www.example.com/article', env)).toEqual([
+      'demo',
+    ])
+    expect(hostTagsFor('https://example.com/article', env)).toEqual([])
+    expect(hostTagsFor('https://evilwww.example.com/article', env)).toEqual([])
+  })
+
+  it('keeps default rules matching www subdomains', () => {
+    expect(hostTagsFor('https://www.zenn.dev/x')).toEqual(['zenn'])
+  })
+
   it('merges env allowlist on top of defaults', () => {
     const env = {
       AUTO_TAGS_ALLOWLIST: 'example.com:demo',
