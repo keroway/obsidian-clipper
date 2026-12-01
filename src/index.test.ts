@@ -47,6 +47,7 @@ import {
   hostTagsFor,
   mergeTags,
   normalizeTag,
+  parseTagList,
   resolveHostTagRules,
 } from './tags'
 import {
@@ -1542,6 +1543,22 @@ describe('mergeTags', () => {
       'f',
     ])
     expect(out).toEqual(['clipped', guide, 'a', 'b', 'c', 'd', 'e', 'f'])
+  })
+})
+
+describe('parseTagList（#507）', () => {
+  it('無効候補が先頭に並んでも後続の有効タグを落とさない', () => {
+    expect(parseTagList('***, ***, ***, Obsidian')).toEqual(['Obsidian'])
+  })
+
+  it('重複が枠を消費せず、重複排除後に3件まで採用する', () => {
+    expect(
+      parseTagList('Obsidian, Obsidian, Obsidian, Markdown, Dataview, Extra'),
+    ).toEqual(['Obsidian', 'Markdown', 'Dataview'])
+  })
+
+  it('有効候補がゼロなら空配列を返す', () => {
+    expect(parseTagList('***, ,、')).toEqual([])
   })
 })
 

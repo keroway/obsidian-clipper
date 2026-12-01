@@ -131,11 +131,19 @@ export function hasValidTag(tags: string[]): boolean {
 }
 
 export function parseTagList(s: string): string[] {
-  return s
-    .split(/[,\n、]/)
-    .map((t) => t.trim())
-    .filter(Boolean)
-    .slice(0, MAX_AUTO_TAGS)
+  // 正規化・無効値除去・重複排除を先に行い、そのあと出現順で上限まで採用する。
+  // 先に切り詰めると、先頭の無効候補や重複が枠を消費して有効なタグが落ちる (#507)。
+  const seen = new Set<string>()
+  const out: string[] = []
+  // 返すのは trim 済みの元文字列 (最終的な正規化は mergeTags が行う)。
+  for (const raw of s.split(/[,\n、]/)) {
+    const n = normalizeTag(raw)
+    if (!n || seen.has(n)) continue
+    seen.add(n)
+    out.push(raw.trim())
+    if (out.length >= MAX_AUTO_TAGS) break
+  }
+  return out
 }
 
 // ENABLE_AUTO_TAGS (新) または ENABLE_AUTO_TAG (旧・後方互換) のいずれかが 'true' なら有効。
