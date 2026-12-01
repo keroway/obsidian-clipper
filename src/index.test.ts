@@ -133,6 +133,15 @@ describe('normalizeUrl', () => {
     expect(normalizeUrl(input)).toBe('https://example.com/article')
   })
 
+  it('keeps remaining query encoding and order when stripping tracking params (#496)', () => {
+    const base = 'https://www.example.com/doc?value=a%20b&mode=~abc'
+    expect(normalizeUrl(base)).toBe(base)
+    expect(normalizeUrl(`${base}&utm_source=test`)).toBe(base)
+    expect(
+      normalizeUrl('https://www.example.com/doc?utm_source=x&value=a%20b'),
+    ).toBe('https://www.example.com/doc?value=a%20b')
+  })
+
   it('strips gclid', () => {
     const input = 'https://example.com/page?gclid=abc123&q=hello'
     expect(normalizeUrl(input)).toBe('https://example.com/page?q=hello')

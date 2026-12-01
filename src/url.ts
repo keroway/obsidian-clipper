@@ -75,8 +75,17 @@ export function normalizeUrl(input: string): string {
       hostMatches(u.hostname, suffix),
     ).flatMap(([, params]) => params),
   )
-  for (const k of [...u.searchParams.keys()]) {
-    if (TRACKING_PARAMS.has(k) || hostScoped.has(k)) u.searchParams.delete(k)
+  // searchParams.delete は残りのクエリまで再直列化する (%20→+、~→%7E 等) ため、
+  // 生のクエリ文字列をペア単位で絞り込み、残す部分の順序とエンコードを保つ (#496)。
+  if (u.search !== '') {
+    const pairs = u.search.slice(1).split('&')
+    const kept = pairs.filter((pair) => {
+      const k = new URLSearchParams(pair).keys().next().value
+      return k === undefined || !(TRACKING_PARAMS.has(k) || hostScoped.has(k))
+    })
+    if (kept.length !== pairs.length) {
+      u.search = kept.join('&')
+    }
   }
   // 末尾の / は残す/消すで割れるので触らない
   return u.toString()
