@@ -26,7 +26,7 @@
 // プロンプト定数は src/prompts.ts を本番 Worker (src/llm.ts) と共有している (ADR 0009)。
 // 以前はここに手動コピーしていたが、本番側を変えたら必ず同期する運用負債があったため共有化した。
 import { readTextWithLimit, releaseBody } from '../src/bounded-body'
-import { isJinaHeaderOnly } from '../src/jina-body'
+import { extractJinaTitle, isJinaHeaderOnly } from '../src/jina-body'
 import {
   buildSummaryUserPrompt,
   SUMMARY_MAX_CHARS,
@@ -285,8 +285,8 @@ async function runModel(
 
 function deriveTitle(md: string): string | undefined {
   // Jina 出力は先頭付近に "Title: ..." を含むことが多い。無ければ最初の見出し。
-  // 空白は水平空白に限る (空の Title 行が次行を取り込まないように, #280)
-  const titleLine = md.match(/^Title:[ \t]*([^\r\n]*)$/m)?.[1]?.trim()
+  // 本番と同じ抽出を共有する (メタデータ部限定, #512 / 空の Title 行, #280)
+  const titleLine = extractJinaTitle(md)
   if (titleLine) return titleLine
   return md.match(/^#\s+(.+)$/m)?.[1]?.trim()
 }

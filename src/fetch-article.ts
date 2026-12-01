@@ -4,7 +4,7 @@ import {
   readTextWithLimit,
   releaseBody,
 } from './bounded-body'
-import { isJinaHeaderOnly } from './jina-body'
+import { extractJinaTitle, isJinaHeaderOnly } from './jina-body'
 import { DEFAULT_MAX_TEXT_CLIP_BYTES } from './text-clip'
 import { hostname } from './url'
 
@@ -23,12 +23,6 @@ const JINA_RETRY_STATUS = new Set([429, 503])
 // Browser Rendering の JSON 応答の受信上限計算用 (本文上限とは別, #327)
 const JSON_ESCAPE_FACTOR = 6
 const JSON_ENVELOPE_BYTES = 1024
-
-function extractJinaTitle(md: string): string | undefined {
-  // 空白は水平空白に限る。\s だと空の Title 行から次行まで取り込んでしまう (#280)
-  const m = md.match(/^Title:[ \t]*([^\r\n]*)$/m)
-  return m?.[1].trim() || undefined
-}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
