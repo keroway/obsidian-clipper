@@ -38,6 +38,43 @@ describe('parseArgs (#480)', () => {
     expect(r.models).toEqual(['@cf/x', '@cf/y'])
     expect(r.modelsSpecified).toBe(true)
   })
+
+  it('--models=値 の等号形式を解釈する (#510)', () => {
+    const r = parseArgs(['--models=@cf/example/model', 'https://example.com/a'])
+    expect(r.modelsSpecified).toBe(true)
+    expect(r.models).toEqual(['@cf/example/model'])
+    expect(r.urls).toEqual(['https://example.com/a'])
+    expect(r.errors).toEqual([])
+  })
+
+  it('大文字スキームの URL も記事として受理する (#510)', () => {
+    const r = parseArgs(['HTTPS://example.com/article'])
+    expect(r.urls).toEqual(['HTTPS://example.com/article'])
+    expect(r.errors).toEqual([])
+  })
+
+  it('--models の直後がオプションならモデル名にしない (#510)', () => {
+    const r = parseArgs(['--models', '--typo', 'https://example.com/a'])
+    expect(r.models).toEqual([])
+    expect(r.modelsSpecified).toBe(true)
+    expect(r.errors).toEqual(['未知のオプション: --typo'])
+  })
+
+  it('未知のオプションは引数エラーにする (#510)', () => {
+    expect(parseArgs(['--model', 'x']).errors.length).toBeGreaterThan(0)
+  })
+
+  it('http / https 以外や URL でない記事引数は引数エラーにする (#510)', () => {
+    expect(parseArgs(['ftp://example.com/a']).errors.length).toBe(1)
+    expect(parseArgs(['example.com/a']).errors.length).toBe(1)
+    expect(parseArgs(['httpfoo']).errors.length).toBe(1)
+  })
+
+  it('正常な引数では errors が空 (#510)', () => {
+    const r = parseArgs(['--models', '@cf/x', 'https://example.com/a'])
+    expect(r.errors).toEqual([])
+    expect(r.urls).toEqual(['https://example.com/a'])
+  })
 })
 
 // #164: 本文取得失敗・空要約がエラー0件として集計される不具合の回帰テスト。

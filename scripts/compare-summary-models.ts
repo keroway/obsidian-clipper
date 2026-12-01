@@ -76,32 +76,55 @@ type ModelResult = {
   error?: string
 }
 
+function splitModels(value: string): string[] {
+  return value
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+}
+
+// 記事引数は URL として解析し、http / https のみ許可する (#510)。スキームは大文字小文字を問わない。
+function isHttpUrl(s: string): boolean {
+  try {
+    const u = new URL(s)
+    return u.protocol === 'http:' || u.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 function parseArgs(argv: string[]): {
   models: string[]
   urls: string[]
   modelsSpecified: boolean
+  errors: string[]
 } {
   const urls: string[] = []
+  const errors: string[] = []
   let models = DEFAULT_CANDIDATE_MODELS
   let modelsSpecified = false
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
-    if (a === '--models') {
+    if (a.startsWith('--models=')) {
       modelsSpecified = true
-      // 直後が記事 URL なら --models の値ではない (#486)。消費せず URL として扱い、
-      // models は空のまま main の引数エラー (#480) に流す。
+      models = splitModels(a.slice('--models='.length))
+    } else if (a === '--models') {
+      modelsSpecified = true
+      // 直後が記事 URL またはオプションなら --models の値ではない (#486, #510)。
+      // 消費せず通常の引数として扱い、models は空のまま main の引数エラー (#480) に流す。
       const next = argv[i + 1] ?? ''
-      const value = next.startsWith('http') ? '' : next
-      if (value !== '' || next === '') i++
-      models = value
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-    } else if (a.startsWith('http')) {
+      const isValue = next !== '' && !next.startsWith('-') && !isHttpUrl(next)
+      if (isValue || next === '') i++
+      models = isValue ? splitModels(next) : []
+    } else if (a.startsWith('-')) {
+      errors.push(`未知のオプション: ${a}`)
+    } else if (isHttpUrl(a)) {
       urls.push(a)
+    } else {
+      errors.push(`記事引数は http / https の URL を指定してください: ${a}`)
     }
   }
-  return { models, urls, modelsSpecified }
+  return { models, urls, modelsSpecified, errors }
 }
 
 // sample-articles.txt から URL を読む (# 始まりはコメント、空行は無視)。
@@ -473,7 +496,13 @@ async function main() {
     models,
     urls: argUrls,
     modelsSpecified,
+    errors: argErrors,
   } = parseArgs(process.argv.slice(2))
+  // 解釈できない引数は黙って捨てず、比較を始める前に引数エラーにする (#510)
+  if (argErrors.length > 0) {
+    for (const e of argErrors) console.error(e)
+    process.exit(1)
+  }
   // 明示した --models から候補が 1 件も得られないときは、記事取得に進まず引数エラーにする (#480)
   if (modelsSpecified && models.length === 0) {
     console.error(
