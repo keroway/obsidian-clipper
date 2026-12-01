@@ -467,6 +467,20 @@ describe('renderNote', () => {
     expect(note).toContain('> line1\n> \n> \n> line2')
   })
 
+  // issue #487: CR / CRLF だけの改行でも全行が引用ブロックに入る
+  it('quotes every paragraph of note/selection separated by CR or CRLF only', () => {
+    for (const nl of ['\r\r', '\r\n\r\n']) {
+      const note = renderNote({
+        ...baseOpts,
+        note: `確認${nl}- 次の項目`,
+        selection: `引用${nl}- 次の項目`,
+      })
+      expect(note).toContain('> 確認\n> \n> - 次の項目')
+      expect(note).toContain('> 引用\n> \n> - 次の項目')
+      expect(note).not.toContain('\r')
+    }
+  })
+
   // issue #144: title の改行と単独行 --- が frontmatter を壊す
   it('escapes newlines in title so frontmatter is not split by a standalone ---', () => {
     const note = renderNote({
