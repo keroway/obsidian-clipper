@@ -2127,6 +2127,46 @@ describe('fetchArticle', () => {
     expect(r.err).toContain('empty')
   })
 
+  it('treats a jina header-only response with blank Markdown Content as empty body (#498)', async () => {
+    for (const tail of ['\n', '   \n\n', '\r\n  ']) {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(
+        async () =>
+          new Response(
+            `Title: Example article\n\nURL Source: https://example.com/empty\n\nMarkdown Content:${tail}`,
+            { status: 200 },
+          ),
+      )
+      const r = await fetchArticle('https://example.com/empty', jinaOnlyEnv)
+      expect(r.md).toBe('')
+      expect(r.err).toBe('jina empty body')
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('keeps a jina response that has real content after Markdown Content (#498)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(
+          'Title: T\n\nURL Source: https://example.com/a\n\nMarkdown Content:\nHello body',
+          { status: 200 },
+        ),
+    )
+    const r = await fetchArticle('https://example.com/a', jinaOnlyEnv)
+    expect(r.err).toBeUndefined()
+    expect(r.title).toBe('T')
+  })
+
+  it('keeps headerless bodies that merely mention Markdown Content: (#498)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response('Intro paragraph.\n\nMarkdown Content:\n', {
+          status: 200,
+        }),
+    )
+    const r = await fetchArticle('https://example.com/b', jinaOnlyEnv)
+    expect(r.err).toBeUndefined()
+  })
+
   it('does not fall back to browser-rendering when a 503 retry is followed by an empty body (#153)', async () => {
     let brCalled = false
     let jinaCalls = 0
