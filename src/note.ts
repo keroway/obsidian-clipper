@@ -120,7 +120,7 @@ export function renderNote(opts: {
 
   if (opts.note) {
     parts.push('> [!note] メモ')
-    parts.push(`> ${opts.note.replace(/\n/g, '\n> ')}`)
+    parts.push(`> ${opts.note.replace(/\r\n|\r|\n/g, '\n> ')}`)
     parts.push('')
   }
   if (opts.summary) {
@@ -130,7 +130,7 @@ export function renderNote(opts: {
   }
   if (opts.selection) {
     parts.push('## 抜粋')
-    parts.push(`> ${opts.selection.replace(/\n/g, '\n> ')}`)
+    parts.push(`> ${opts.selection.replace(/\r\n|\r|\n/g, '\n> ')}`)
     parts.push('')
   }
   if (opts.body) {
