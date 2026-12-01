@@ -26,6 +26,13 @@ describe('parseArgs (#480)', () => {
     expect(parseArgs(['--models', ' , ,']).models).toEqual([])
   })
 
+  it('--models の直後が記事 URL ならモデル名にせず URL として残す (#486)', () => {
+    const r = parseArgs(['--models', 'https://example.test/article'])
+    expect(r.modelsSpecified).toBe(true)
+    expect(r.models).toEqual([])
+    expect(r.urls).toEqual(['https://example.test/article'])
+  })
+
   it('--models に値があればその候補を返す', () => {
     const r = parseArgs(['--models', '@cf/x, @cf/y'])
     expect(r.models).toEqual(['@cf/x', '@cf/y'])
