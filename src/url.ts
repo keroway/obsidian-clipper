@@ -12,7 +12,6 @@ const TRACKING_PARAMS = new Set([
   'fbclid',
   'mc_cid',
   'mc_eid',
-  'ref',
   'ref_src',
   'ref_url',
   'igshid',
@@ -30,6 +29,10 @@ const TRACKING_PARAMS = new Set([
 //   - YouTube の `?t=120` は再生開始位置。削ると「ここから見て」が失われる
 //     (`si` は共有トラッキングなので YouTube でも削ってよい)
 //
+// `ref` も同じ理由でここに置く (#491)。GitHub Contents API (api.github.com) では
+// `?ref=<sha|branch>` が取得する版を指定するため、削ると別の版が同じ URL に潰れる。
+// 計測用途で `ref` を付けるサイトだけを列挙する。
+//
 // 実際に `https://blog.example.com/?s=gleam` が `https://blog.example.com/` へ、
 // `https://www.youtube.com/watch?v=abc&t=120` が `?v=abc` へ縮んでいた。
 const HOST_SCOPED_TRACKING_PARAMS: ReadonlyArray<
@@ -39,6 +42,7 @@ const HOST_SCOPED_TRACKING_PARAMS: ReadonlyArray<
   ['twitter.com', ['s', 't']],
   ['youtube.com', ['si']],
   ['youtu.be', ['si']],
+  ['producthunt.com', ['ref']],
 ]
 
 // ホスト名がサフィックスと一致するか。サブドメインも後方一致で拾う

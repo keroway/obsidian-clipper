@@ -110,6 +110,23 @@ describe('normalizeUrl', () => {
     )
   })
 
+  it('GitHub Contents API の ref は版の指定なので削らない（#491）', () => {
+    const a = normalizeUrl(
+      'https://api.github.com/repos/keroway/obsidian-clipper/contents/README.md?ref=a69d020cbbd0a268b47a58cca5f198698386e94e',
+    )
+    const b = normalizeUrl(
+      'https://api.github.com/repos/keroway/obsidian-clipper/contents/README.md?ref=9134bd0764157e2c59fbc1f82246d4055bd78078',
+    )
+    expect(a).not.toBe(b)
+    expect(a).toContain('ref=a69d020')
+  })
+
+  it('Product Hunt の計測用 ref は削る（#491）', () => {
+    expect(
+      normalizeUrl('https://www.producthunt.com/posts/foo?ref=newsletter'),
+    ).toBe('https://www.producthunt.com/posts/foo')
+  })
+
   it('strips UTM parameters', () => {
     const input =
       'https://example.com/article?utm_source=twitter&utm_medium=social&utm_campaign=test'
