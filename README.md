@@ -468,8 +468,10 @@ entry alone is not treated as a duplicate).
 Add `?refresh=1` to `POST /clip` when you intentionally want to save a fresh
 copy and update the index.
 
-The index is updated with an optimistic-lock (compare-and-swap) write so that
-concurrent clips do not lose each other's entries.
+The index is updated with an optimistic-lock (compare-and-swap) write, which
+reduces lost entries when clips run concurrently. If the conditional write
+still conflicts after the retries are used up, the final write is
+unconditional, so a concurrent update can be lost in that case (ADR 0010).
 
 ### Cost
 
