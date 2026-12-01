@@ -5224,6 +5224,23 @@ describe('POST /clip - text/markdown clip', () => {
     expect(content).toMatch(/^# memo only$/m)
   })
 
+  it('複数行の note だけがタイトル候補のとき最初の非空行だけをタイトルにし、全文は callout に1回だけ残す (#516)', async () => {
+    const res = await postJson({ text: ' ', note: '議事メモ\n\n次の作業' })
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { path: string }
+    expect(json.path).toContain('議事メモ')
+    expect(json.path).not.toContain('次の作業')
+
+    const stored = await env.VAULT.get(json.path)
+    // biome-ignore lint/style/noNonNullAssertion: assertion above guarantees non-null
+    const content = await stored!.text()
+    expect(content).toMatch(/^source_title: .*議事メモ/m)
+    expect(content).not.toMatch(/^source_title: .*次の作業/m)
+    expect(content).toMatch(/^# 議事メモ$/m)
+    expect(content.split('次の作業').length - 1).toBe(1)
+    expect(content).toContain('> 次の作業')
+  })
+
   it('空白だけの title は無視して本文の最初の非空行にフォールバックする (#307)', async () => {
     for (const title of ['   ', '\n\t']) {
       const res = await postJson({ text: 'hello', title })
