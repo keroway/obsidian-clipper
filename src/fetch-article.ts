@@ -29,6 +29,23 @@ function extractJinaTitle(md: string): string | undefined {
   return m?.[1].trim() || undefined
 }
 
+/**
+ * Jina のヘッダー形式 (Title: / URL Source: ... の後に `Markdown Content:`) で、
+ * 区切り以降が空白だけなら本文なしとみなす (#498)。ヘッダー行だけでは実本文を
+ * 含まないため。ヘッダーのない応答や、区切り前に通常の文章がある応答は対象外。
+ */
+function isJinaHeaderOnly(md: string): boolean {
+  const m = md.match(/^Markdown Content:[ \t]*(?:\r?\n|$)/m)
+  if (!m || m.index === undefined) return false
+  const head = md.slice(0, m.index)
+  const headerLine = /^[A-Za-z][A-Za-z ]*:/
+  const isHeader = head
+    .split(/\r?\n/)
+    .every((l) => l.trim() === '' || headerLine.test(l))
+  if (!isHeader) return false
+  return md.slice(m.index + m[0].length).trim() === ''
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /**
@@ -116,7 +133,7 @@ export async function fetchArticle(
             retryableFailure = false
             break
           }
-          if (md.trim() === '') {
+          if (md.trim() === '' || isJinaHeaderOnly(md)) {
             // 空本文の 200 は成功扱いにしない (#149): 失敗説明・通知経路に
             // 接続するため err を設定して抜ける。429/503 ではないので
             // retryableFailure は立てず、Browser Rendering フォールバックは
