@@ -80,11 +80,14 @@ export function normalizeUrl(input: string): string {
   if (u.search !== '') {
     const pairs = u.search.slice(1).split('&')
     const kept = pairs.filter((pair) => {
-      const k = new URLSearchParams(pair).keys().next().value
+      // URLSearchParams は先頭の `?` を区切りとして落とすため、`&` を前置して
+      // キー自身の `?` (例: `?utm_source`) を保つ (#502)。
+      const k = new URLSearchParams(`&${pair}`).keys().next().value
       return k === undefined || !(TRACKING_PARAMS.has(k) || hostScoped.has(k))
     })
     if (kept.length !== pairs.length) {
-      u.search = kept.join('&')
+      // search セッターは先頭の `?` を 1 つ除くため、`?` で始まるキーを保つよう前置する
+      u.search = kept.length === 0 ? '' : `?${kept.join('&')}`
     }
   }
   // 末尾の / は残す/消すで割れるので触らない
