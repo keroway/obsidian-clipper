@@ -3,7 +3,7 @@
 
 import { HTTPException } from 'hono/http-exception'
 import type { Bindings } from './bindings'
-import { isNonEmptyString, type TextClipBody } from './clip-input'
+import { selectBodyText, type TextClipBody } from './clip-input'
 import { makeSlug, renderNote } from './note'
 import { mergeTags } from './tags'
 import { jstIso, jstStamp } from './time'
@@ -75,11 +75,7 @@ export async function saveTextClip(
   env: Bindings,
   payload: TextClipBody,
 ): Promise<TextClipResult> {
-  const bodyText = isNonEmptyString(payload.markdown)
-    ? payload.markdown
-    : isNonEmptyString(payload.text)
-      ? payload.text
-      : ''
+  const bodyText = selectBodyText(payload)
 
   const maxBytes = resolveMaxTextClipBytes(env.MAX_TEXT_CLIP_BYTES)
   if (new TextEncoder().encode(bodyText).length > maxBytes) {

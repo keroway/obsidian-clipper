@@ -51,6 +51,22 @@ export function isNonEmptyString(v: unknown): v is string {
   return typeof v === 'string' && v.length > 0
 }
 
+// 空白だけでない本文を持つ文字列か (#506)。判定のみに使い、保存する値は trim しない
+// (有効な本文の前後の空白・インデントは原文どおり残す)。
+export function hasBodyText(v: unknown): v is string {
+  return typeof v === 'string' && v.trim().length > 0
+}
+
+// テキストクリップの本文を選ぶ。空白だけの値より、有効な本文を持つ方を優先する (#506)。
+// どちらにも有効な本文が無ければ従来どおり markdown → text の順で空白を保ったまま返す。
+export function selectBodyText(body: TextClipBody): string {
+  if (hasBodyText(body.markdown)) return body.markdown
+  if (hasBodyText(body.text)) return body.text
+  if (isNonEmptyString(body.markdown)) return body.markdown
+  if (isNonEmptyString(body.text)) return body.text
+  return ''
+}
+
 // 任意の文字列フィールドを取り出す。文字列でなければ undefined。
 //
 // 以前は `as unknown as UrlClipBody` で素通しており、`title` に数値や配列を
@@ -110,6 +126,8 @@ export function classifyJsonBody(body: unknown): ClassifiedJsonBody | null {
       droppedFields,
     }
   }
+  // 空白だけの値も分類上は text クリップとして受ける (note のみのメモ, #268)。
+  // どちらを本文にするかは saveTextClip の selectBodyText が決める (#506)。
   if (isNonEmptyString(b.markdown) || isNonEmptyString(b.text)) {
     return {
       kind: 'text',

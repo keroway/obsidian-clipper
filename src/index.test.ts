@@ -4076,6 +4076,36 @@ describe('POST /clip - duplicate detection', () => {
     expect(json.ok).toBe(true)
   })
 
+  it('空白だけの markdown より有効な text を本文に採用し、前後の空白は保つ (#506)', async () => {
+    const post = (payload: unknown) =>
+      app.request(
+        'http://example.com/clip',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${env.SHARED_SECRET}`,
+          },
+          body: JSON.stringify(payload),
+        },
+        env,
+        { waitUntil() {} } as unknown as ExecutionContext,
+      )
+
+    const res = await post({ markdown: ' \n\t', text: '  保存したい本文  ' })
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { path: string }
+    const saved = await env.VAULT.get(json.path)
+    expect(await saved?.text()).toContain('  保存したい本文  ')
+
+    // 逆順: markdown が有効で text が空白だけなら markdown を採用
+    const res2 = await post({ markdown: '# 見出し', text: ' ' })
+    const json2 = (await res2.json()) as { path: string }
+    expect(await (await env.VAULT.get(json2.path))?.text()).toContain(
+      '# 見出し',
+    )
+  })
+
   it('does not skip the duplicate-index read when refresh is unset, even if it would throw', async () => {
     mockJina()
     const url = 'https://example.com/no-refresh-index-get-fails-1'
