@@ -96,6 +96,35 @@ describe('fetchMarkdown', () => {
     }
   })
 
+  it('Markdown Content が空のヘッダーのみ応答を取得失敗にする (#503)', async () => {
+    const original = globalThis.fetch
+    globalThis.fetch = (async () =>
+      new Response(
+        'Title: Example article\n\nURL Source: https://example.com/empty\n\nMarkdown Content:\n  \n',
+        { status: 200 },
+      )) as unknown as typeof fetch
+    try {
+      await expect(fetchMarkdown('https://example.invalid')).rejects.toThrow(
+        'jina empty body',
+      )
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
+  it('ヘッダー付きで本文がある応答は受理する (#503)', async () => {
+    const original = globalThis.fetch
+    const text =
+      'Title: Example article\n\nURL Source: https://example.com/a\n\nMarkdown Content:\n本文です'
+    globalThis.fetch = (async () =>
+      new Response(text, { status: 200 })) as unknown as typeof fetch
+    try {
+      await expect(fetchMarkdown('https://example.invalid')).resolves.toBe(text)
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
   it('非2xx 応答では未読の本文ストリームを cancel して HTTP エラーを返す (#405)', async () => {
     const original = globalThis.fetch
     let cancelled = 0

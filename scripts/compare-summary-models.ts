@@ -26,6 +26,7 @@
 // プロンプト定数は src/prompts.ts を本番 Worker (src/llm.ts) と共有している (ADR 0009)。
 // 以前はここに手動コピーしていたが、本番側を変えたら必ず同期する運用負債があったため共有化した。
 import { readTextWithLimit, releaseBody } from '../src/bounded-body'
+import { isJinaHeaderOnly } from '../src/jina-body'
 import {
   buildSummaryUserPrompt,
   SUMMARY_MAX_CHARS,
@@ -157,7 +158,10 @@ async function fetchMarkdown(
       )
     }
     const body = raw.trim()
-    if (body.length === 0) throw new Error('jina empty body')
+    // 本番 (src/fetch-article.ts) と同じく、ヘッダーのみの応答も空本文として扱う (#503)
+    if (body.length === 0 || isJinaHeaderOnly(body)) {
+      throw new Error('jina empty body')
+    }
     return body
   } catch (e) {
     if (controller.signal.aborted) {

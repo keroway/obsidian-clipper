@@ -4,6 +4,7 @@ import {
   readTextWithLimit,
   releaseBody,
 } from './bounded-body'
+import { isJinaHeaderOnly } from './jina-body'
 import { DEFAULT_MAX_TEXT_CLIP_BYTES } from './text-clip'
 import { hostname } from './url'
 
@@ -27,23 +28,6 @@ function extractJinaTitle(md: string): string | undefined {
   // 空白は水平空白に限る。\s だと空の Title 行から次行まで取り込んでしまう (#280)
   const m = md.match(/^Title:[ \t]*([^\r\n]*)$/m)
   return m?.[1].trim() || undefined
-}
-
-/**
- * Jina のヘッダー形式 (Title: / URL Source: ... の後に `Markdown Content:`) で、
- * 区切り以降が空白だけなら本文なしとみなす (#498)。ヘッダー行だけでは実本文を
- * 含まないため。ヘッダーのない応答や、区切り前に通常の文章がある応答は対象外。
- */
-function isJinaHeaderOnly(md: string): boolean {
-  const m = md.match(/^Markdown Content:[ \t]*(?:\r?\n|$)/m)
-  if (!m || m.index === undefined) return false
-  const head = md.slice(0, m.index)
-  const headerLine = /^[A-Za-z][A-Za-z ]*:/
-  const isHeader = head
-    .split(/\r?\n/)
-    .every((l) => l.trim() === '' || headerLine.test(l))
-  if (!isHeader) return false
-  return md.slice(m.index + m[0].length).trim() === ''
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
