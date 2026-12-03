@@ -5183,6 +5183,28 @@ describe('POST /clip - text/markdown clip', () => {
     expect(content).toContain('memo')
   })
 
+  it('本文もメモも空白だけなら 400 にして保存しない (#524)', async () => {
+    const put = vi.spyOn(env.VAULT, 'put')
+    for (const body of [
+      { markdown: ' \n\t ' },
+      { text: '   ' },
+      { markdown: ' ', text: '\n', note: ' \n ' },
+      { text: ' ', title: 'title only' },
+    ]) {
+      const res = await postJson(body)
+      expect(res.status).toBe(400)
+    }
+    expect(put).not.toHaveBeenCalled()
+  })
+
+  it('空白の markdown と有効な text の組み合わせは保存する (#524)', async () => {
+    const res = await postJson({ markdown: ' \n\t ', text: 'valid body 524' })
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { path: string }
+    const stored = await env.VAULT.get(json.path)
+    expect(await stored?.text()).toContain('valid body 524')
+  })
+
   it('title 省略時は本文の最初の非空行を source_title と見出しにも使う (#268)', async () => {
     const res = await postJson({ text: '\nFirst line\nBody' })
     expect(res.status).toBe(200)
