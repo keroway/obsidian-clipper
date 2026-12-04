@@ -126,9 +126,13 @@ export function classifyJsonBody(body: unknown): ClassifiedJsonBody | null {
       droppedFields,
     }
   }
-  // 空白だけの値も分類上は text クリップとして受ける (note のみのメモ, #268)。
-  // どちらを本文にするかは saveTextClip の selectBodyText が決める (#506)。
-  if (isNonEmptyString(b.markdown) || isNonEmptyString(b.text)) {
+  // 空白だけの markdown/text は、空白でない note がある場合に限り text クリップとして
+  // 受ける (note のみのメモ, #268)。本文もメモも空白なら保存する中身が無いので
+  // 受けない (#524)。どちらを本文にするかは saveTextClip の selectBodyText が決める (#506)。
+  if (
+    (isNonEmptyString(b.markdown) || isNonEmptyString(b.text)) &&
+    (hasBodyText(b.markdown) || hasBodyText(b.text) || hasBodyText(b.note))
+  ) {
     return {
       kind: 'text',
       body: {
