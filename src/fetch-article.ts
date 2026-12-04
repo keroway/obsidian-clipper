@@ -177,7 +177,9 @@ export async function fetchArticle(
         console.log(`fetch fallback: browser-rendering too large for ${host}`)
       } else if (md) {
         console.log(`fetch fallback: browser-rendering succeeded for ${host}`)
-        return { md, title: extractJinaTitle(md), via: 'browser-rendering' }
+        // /markdown の応答はタイトル情報を持たない。本文内の `Title:` 行を
+        // Jina のメタデータとして解析しない (#552)。
+        return { md, via: 'browser-rendering' }
       } else {
         lastErr = `${lastErr ?? 'jina failed'}; browser-rendering empty`
         console.log(`fetch fallback: browser-rendering empty for ${host}`)
