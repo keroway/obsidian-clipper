@@ -209,16 +209,20 @@ export async function fetchArticle(
 
 // RFC 9110 5.6.7 の HTTP-date 3 形式 (IMF-fixdate / rfc850 / asctime)。
 // Date.parse は '-1' なども日付として受けるため、形式を確認してから渡す (#554)。
+// いずれも日 (day) を第 1 グループで取り出す。
 const GMT_DATE_RE =
-  /^[A-Z][a-z]{2,8}, \d{2}[ -][A-Z][a-z]{2}[ -]\d{2}(\d{2})? \d{2}:\d{2}:\d{2} GMT$/
+  /^[A-Z][a-z]{2,8}, (\d{2})[ -][A-Z][a-z]{2}[ -]\d{2}(?:\d{2})? \d{2}:\d{2}:\d{2} GMT$/
 const ASCTIME_DATE_RE =
-  /^[A-Z][a-z]{2} [A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2} \d{4}$/
+  /^[A-Z][a-z]{2} [A-Z][a-z]{2} ([ \d]\d) \d{2}:\d{2}:\d{2} \d{4}$/
 
 function parseHttpDate(value: string): number {
-  if (GMT_DATE_RE.test(value)) return Date.parse(value)
+  const gmt = GMT_DATE_RE.exec(value)
+  const match = gmt ?? ASCTIME_DATE_RE.exec(value)
+  if (!match) return Number.NaN
   // asctime はタイムゾーン表記が無いが UTC と解釈する
-  if (ASCTIME_DATE_RE.test(value)) return Date.parse(`${value} GMT`)
-  return Number.NaN
+  const ms = Date.parse(gmt ? value : `${value} GMT`)
+  // 存在しない暦日 (31 Nov 等) は翌月へ繰り上がって解析されるので弾く
+  return new Date(ms).getUTCDate() === Number(match[1]) ? ms : Number.NaN
 }
 
 // Retry-After (秒 / HTTP 日付) を尊重しつつ (上限 10 秒)、

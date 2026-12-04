@@ -2462,7 +2462,9 @@ describe('fetchArticle', () => {
     ['過去の日付', 'Fri, 04 Dec 2026 23:59:00 GMT', 0],
     ['解釈できない値', 'soon', 500],
     ['負の秒数', '-1', 500],
-    ['存在しない日付', 'Sat, 05 Foo 2026 00:00:05 GMT', 500],
+    ['存在しない月', 'Sat, 05 Foo 2026 00:00:05 GMT', 500],
+    ['存在しない暦日', 'Tue, 31 Nov 2026 00:00:05 GMT', 500],
+    ['存在しない暦日 (asctime)', 'Tue Nov 31 00:00:05 2026', 500],
   ])('Retry-After が%sのときの待機時間', async (_label, header, expected) => {
     vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 5))
     const realSetTimeout = globalThis.setTimeout
