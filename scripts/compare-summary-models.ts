@@ -327,11 +327,9 @@ async function runModel(
   }
 }
 
-function deriveTitle(md: string): string | undefined {
-  // Jina 出力は先頭付近に "Title: ..." を含むことが多い。無ければ最初の見出し。
-  // 本番と同じ抽出を共有する (メタデータ部限定, #512 / 空の Title 行, #280)
-  const titleLine = extractJinaTitle(md)
-  if (titleLine) return titleLine
+// レポートの見出し専用の表示名。本文見出しへの補完は表示にだけ使い、
+// 要約プロンプトのタイトルには渡さない (本番は extractJinaTitle の結果のみ, #536)。
+function deriveHeading(md: string): string | undefined {
   return md.match(/^#\s+(.+)$/m)?.[1]?.trim()
 }
 
@@ -447,9 +445,10 @@ async function buildReport(
       out.push('')
       continue
     }
-    const title = deriveTitle(md)
+    // 本番 (src/fetch-article.ts) と同じ抽出 (メタデータ部限定, #512 / 空の Title 行, #280)
+    const title = extractJinaTitle(md)
 
-    out.push(`## ${title ?? url}`)
+    out.push(`## ${title ?? deriveHeading(md) ?? url}`)
     out.push('')
     out.push(`<${url}>`)
     out.push('')
