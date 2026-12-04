@@ -717,6 +717,20 @@ describe('buildReport', () => {
     }
   })
 
+  it.each([
+    ['CR', '\r'],
+    ['CRLF', '\r\n'],
+    ['LF', '\n'],
+  ])('%s 区切りの要約は空行を含む全行を引用する (#546)', async (_name, eol) => {
+    const summary = `First paragraph.${eol}${eol}Second paragraph.`
+    const report = await buildReport(['https://example.com/a'], ['model-a'], {
+      fetchMarkdown: async () => '本文',
+      runModel: async (model) => okResult(model, summary),
+    })
+
+    expect(report).toContain('> First paragraph.\n> \n> Second paragraph.\n')
+  })
+
   it('Title が空なら本文見出しは表示にだけ使い、モデルにはタイトルを渡さない (#536)', async () => {
     const runStub = vi.fn(async (model: string) => okResult(model, '要約'))
     const report = await buildReport(['https://example.com/a'], ['model-a'], {

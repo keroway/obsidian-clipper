@@ -488,7 +488,9 @@ async function buildReport(
               : '✅ 検査対象の文字混入なし'
       out.push(`### \`${model}\` — ${r.latencyMs}ms — ${flag}`)
       out.push('')
-      out.push(r.summary ? `> ${r.summary.replace(/\n/g, '\n> ')}` : '> (空)')
+      out.push(
+        r.summary ? `> ${r.summary.replace(/\r\n|\r|\n/g, '\n> ')}` : '> (空)',
+      )
       out.push('')
     }
   }
