@@ -673,6 +673,22 @@ describe('classifyResult', () => {
 describe('buildReport', () => {
   const models = ['model-a', 'model-b']
 
+  it('Title が空なら本文見出しは表示にだけ使い、モデルにはタイトルを渡さない (#536)', async () => {
+    const runStub = vi.fn(async (model: string) => okResult(model, '要約'))
+    const report = await buildReport(['https://example.com/a'], ['model-a'], {
+      fetchMarkdown: async () =>
+        'Title:\nURL Source: https://example.com/a\nMarkdown Content:\n# First Section\n本文',
+      runModel: runStub,
+    })
+
+    expect(runStub).toHaveBeenCalledWith(
+      'model-a',
+      expect.any(String),
+      undefined,
+    )
+    expect(report).toContain('## First Section')
+  })
+
   it('全件本文取得失敗のとき、モデル実行0回・比較不成立を集計に反映する', async () => {
     const report = await buildReport(
       ['https://a.example', 'https://b.example'],
