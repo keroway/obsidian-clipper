@@ -653,10 +653,10 @@ describe('runModel', () => {
     [
       'JSON の API エラー',
       '{"success":false,"errors":[{"message":"boom"}]}',
-      'boom',
+      'http 502: boom',
     ],
   ])(
-    '非 2xx の %s はステータスまたは API メッセージを残す (#526)',
+    '非 2xx の %s はステータスと API メッセージを残す (#526, #542)',
     async (_name, body, expected) => {
       const original = globalThis.fetch
       globalThis.fetch = (async () =>
@@ -697,6 +697,25 @@ describe('classifyResult', () => {
 
 describe('buildReport', () => {
   const models = ['model-a', 'model-b']
+
+  it('JSON の API エラーは HTTP ステータスとメッセージの両方をレポートに残す (#542)', async () => {
+    const original = globalThis.fetch
+    globalThis.fetch = (async () =>
+      new Response('{"success":false,"errors":[{"message":"rate limit"}]}', {
+        status: 429,
+      })) as unknown as typeof fetch
+    try {
+      const report = await buildReport(['https://example.com/a'], ['model-a'], {
+        fetchMarkdown: async () => '本文',
+        runModel: (model, md, title) =>
+          runModel('acc', 'tok', model, md, title),
+      })
+
+      expect(report).toContain('❌ error: http 429: rate limit')
+    } finally {
+      globalThis.fetch = original
+    }
+  })
 
   it('Title が空なら本文見出しは表示にだけ使い、モデルにはタイトルを渡さない (#536)', async () => {
     const runStub = vi.fn(async (model: string) => okResult(model, '要約'))
