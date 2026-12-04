@@ -5357,6 +5357,38 @@ describe('POST /clip - text/markdown clip', () => {
     expect(content).toMatch(/^# First line$/m)
   })
 
+  it('ATX 見出しから補うタイトルは空白で区切られた閉じ記号を除き、本文は保持する (#564)', async () => {
+    const cases = [
+      { line: '## 見出し ##', title: '見出し' },
+      { line: '# 見出し\t#### ', title: '見出し' },
+      { line: '# C#', title: 'C#' },
+      { line: '## F# ##', title: 'F#' },
+      { line: 'Issue ##', title: 'Issue ##' },
+    ]
+    for (const { line, title } of cases) {
+      const res = await postJson({ markdown: `${line}\n本文` })
+      expect(res.status).toBe(200)
+      const json = (await res.json()) as { path: string }
+
+      const stored = await env.VAULT.get(json.path)
+      // biome-ignore lint/style/noNonNullAssertion: assertion above guarantees non-null
+      const content = await stored!.text()
+      expect(content).toContain(`source_title: "${title}"\n`)
+      expect(content).toContain(`${line.trimEnd()}`)
+    }
+  })
+
+  it('明示 title の閉じ記号は保持する (#564)', async () => {
+    const res = await postJson({ markdown: '本文', title: '## 見出し ##' })
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { path: string }
+
+    const stored = await env.VAULT.get(json.path)
+    // biome-ignore lint/style/noNonNullAssertion: assertion above guarantees non-null
+    const content = await stored!.text()
+    expect(content).toContain('source_title: "## 見出し ##"\n')
+  })
+
   it('行区切りが LF・CRLF・単独 CR のどれでも最初の非空行だけをタイトルにする (#479)', async () => {
     for (const sep of ['\n', '\r\n', '\r']) {
       const res = await postJson({ text: `日記${sep}本文です` })
