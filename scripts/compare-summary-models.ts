@@ -133,6 +133,17 @@ function parseArgs(argv: string[]): {
   return { models, urls, modelsSpecified, errors }
 }
 
+// 同じ記事を複数サンプルとして数えないよう、最初の出現順で一意化する (#532)。
+// 同一判定は URL の直列化結果で行う (サンプルファイルの行は未正規化のため)。
+function uniqueUrls(urls: string[]): string[] {
+  const seen = new Map<string, string>()
+  for (const u of urls) {
+    const key = parseHttpUrl(u) ?? u
+    if (!seen.has(key)) seen.set(key, u)
+  }
+  return [...seen.values()]
+}
+
 // sample-articles.txt から URL を読む (# 始まりはコメント、空行は無視)。
 async function readSampleUrls(): Promise<string[]> {
   const path = new URL('./sample-articles.txt', import.meta.url)
@@ -399,10 +410,11 @@ type ReportDeps = {
 // main() から環境変数解決 / 引数解析を切り離した本体。テストからは
 // fetchMarkdown / runModel をモックして注入できる (#164 の回帰検証)。
 async function buildReport(
-  urls: string[],
+  candidateUrls: string[],
   candidateModels: string[],
   deps: ReportDeps,
 ): Promise<string> {
+  const urls = uniqueUrls(candidateUrls)
   // 重複指定は順序を保って一意化する。集計がモデル名キーのため、重複を残すと
   // 二重実行と負の未実行件数になる (#299)。
   const models = [...new Set(candidateModels)]
@@ -520,7 +532,8 @@ async function main() {
     )
     process.exit(1)
   }
-  const urls = argUrls.length > 0 ? argUrls : await readSampleUrls()
+  // 件数警告も重複を除いた本数で判定する (#532)
+  const urls = uniqueUrls(argUrls.length > 0 ? argUrls : await readSampleUrls())
   if (urls.length === 0) {
     console.error(
       'URL がありません。引数で渡すか scripts/sample-articles.txt に記載してください。',
@@ -555,4 +568,5 @@ export {
   type ModelResult,
   parseArgs,
   runModel,
+  uniqueUrls,
 }

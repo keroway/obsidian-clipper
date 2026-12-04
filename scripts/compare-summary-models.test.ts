@@ -7,7 +7,41 @@ import {
   type ModelResult,
   parseArgs,
   runModel,
+  uniqueUrls,
 } from './compare-summary-models'
+
+describe('比較対象 URL の一意化 (#532)', () => {
+  it('直列化すると同じ URL は最初の出現順で 1 件にする', () => {
+    expect(
+      uniqueUrls([
+        'https://example.com/b',
+        'https://example.com',
+        'https://example.com/',
+        'https://example.com/b',
+      ]),
+    ).toEqual(['https://example.com/b', 'https://example.com'])
+  })
+
+  it('重複入力で取得・実行・有効評価件数が増えない', async () => {
+    const url = 'https://example.com/article'
+    const fetchStub = vi.fn(async () => '本文')
+    const runStub = vi.fn(
+      async (model: string): Promise<ModelResult> => ({
+        model,
+        summary: '要約',
+        latencyMs: 1,
+        foreign: [],
+      }),
+    )
+    const report = await buildReport(Array(5).fill(url), ['@cf/x'], {
+      fetchMarkdown: fetchStub,
+      runModel: runStub,
+    })
+    expect(fetchStub).toHaveBeenCalledTimes(1)
+    expect(runStub).toHaveBeenCalledTimes(1)
+    expect(report).toContain('| `@cf/x` | 1/1 | 0 | 0 | 0 | 1 | 1ms | 0/1 |')
+  })
+})
 
 describe('parseArgs (#480)', () => {
   it('--models 省略時は既定候補で modelsSpecified=false', () => {
