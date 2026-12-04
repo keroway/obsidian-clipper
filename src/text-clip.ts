@@ -97,12 +97,20 @@ export async function saveTextClip(
   // ファイル名 (slug) と保存ノートの source_title / 見出しの両方に同じ値を使う (#268)。
   // note は複数行になりうるので、全文ではなく最初の非空行だけをタイトルにする (#516)。
   // note 全文は renderNote の callout に残る。
-  const firstLineOf = (s: string | undefined): string | undefined =>
-    s
+  // ATX 見出しのときだけ、開き記号と空白で区切られた閉じ記号を除く (#564)。
+  // 後読みで `#` 列の開始位置を限定し、長い行でも線形時間に保つ。
+  const firstLineOf = (s: string | undefined): string | undefined => {
+    const line = s
       ?.split(/\r\n|\r|\n/)
       .find((l) => l.trim().length > 0)
       ?.trim()
-      .replace(/^#{1,6}\s+/, '')
+    const opening = line?.match(/^#{1,6}\s+/)
+    if (!line || !opening) return line
+    return line
+      .slice(opening[0].length)
+      .replace(/(?<![^ \t])#+$/, '')
+      .trimEnd()
+  }
   const title =
     payload.title?.trim() ||
     firstLineOf(bodyText) ||
