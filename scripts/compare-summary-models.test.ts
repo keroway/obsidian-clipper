@@ -6,9 +6,34 @@ import {
   fetchMarkdown,
   type ModelResult,
   parseArgs,
+  parseSampleUrls,
   runModel,
   uniqueUrls,
 } from './compare-summary-models'
+
+describe('サンプルファイルの URL 検証 (#537)', () => {
+  it('補完される形式は直列化し、コメントと空行は無視する', () => {
+    const r = parseSampleUrls(
+      '# comment\n\nhttps:example.invalid/needs-serialization\r\n  https://example.invalid  \n',
+    )
+    expect(r.urls).toEqual([
+      'https://example.invalid/needs-serialization',
+      'https://example.invalid/',
+    ])
+    expect(r.errors).toEqual([])
+  })
+
+  it('スキーム欠落と http / https 以外は行番号付きのエラーにする', () => {
+    const r = parseSampleUrls(
+      '# comment\n\nexample.invalid/missing-scheme\nhttps://example.invalid/valid\nftp://example.invalid/a\n',
+    )
+    expect(r.urls).toEqual(['https://example.invalid/valid'])
+    expect(r.errors).toHaveLength(2)
+    expect(r.errors[0]).toContain('3 行目')
+    expect(r.errors[0]).toContain('example.invalid/missing-scheme')
+    expect(r.errors[1]).toContain('5 行目')
+  })
+})
 
 describe('比較対象 URL の一意化 (#532)', () => {
   it('直列化すると同じ URL は最初の出現順で 1 件にする', () => {
