@@ -342,7 +342,7 @@ Any request whose `Content-Type` does not start with `multipart/form-data` is re
 | `title` | `string` | No | Explicit title. If omitted, the extracted title is used when available (up to `MAX_TEXT_CLIP_BYTES`, default 1 MiB; #178). |
 | `selection` | `string` | No | Selected text from the page. Saved as a quote block (up to `MAX_TEXT_CLIP_BYTES`; #178). |
 | `note` | `string` | No | User note. Saved as a `> [!note]` callout (up to `MAX_TEXT_CLIP_BYTES`; #178). |
-| `tags` | `string[]` | No | Additional tags merged with `clipped`, allowlist tags, and optional LLM tags (up to 100 entries; #237). |
+| `tags` | `string[]` | No | Additional tags merged with `clipped`, allowlist tags, and optional LLM tags. The request accepts up to 100 entries (101 or more returns `413`; #237); after normalization and merging, at most 8 tags, including `clipped`, appear in the response and the saved note. |
 
 The whole JSON request body is capped at `36 × MAX_TEXT_CLIP_BYTES + 64 KiB` (6 fields × up to 6x expansion from `\uXXXX` escapes; a pre-parse limit) and rejected with `413` while reading, even without `Content-Length` (#237, #337). Each parsed field is still limited to `MAX_TEXT_CLIP_BYTES`.
 

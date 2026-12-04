@@ -342,7 +342,7 @@ Worker は `Content-Type` とボディの内容によって 3 種類の入力 (A
 | `title` | `string` | いいえ | 明示的なタイトル。未指定時は抽出されたタイトルを使います (`MAX_TEXT_CLIP_BYTES`、既定 1 MiB まで; #178)。 |
 | `selection` | `string` | いいえ | ページ上で選択していたテキスト。引用ブロックとして保存されます (`MAX_TEXT_CLIP_BYTES` まで; #178)。 |
 | `note` | `string` | いいえ | ユーザーメモ。`> [!note]` callout として保存されます (`MAX_TEXT_CLIP_BYTES` まで; #178)。 |
-| `tags` | `string[]` | いいえ | 追加タグ。`clipped`、allowlist タグ、任意の LLM タグと統合されます (100 件まで; #237)。 |
+| `tags` | `string[]` | いいえ | 追加タグ。`clipped`、allowlist タグ、任意の LLM タグと統合されます。リクエストで指定できるのは最大 100 件で (101 件以上は `413`; #237)、正規化・統合後に応答とノートへ載るのは `clipped` を含めて最大 8 件です。 |
 
 JSON リクエストボディ全体の上限は `36 × MAX_TEXT_CLIP_BYTES + 64 KiB` (6 フィールド × `\uXXXX` エスケープによる最大 6 倍の膨張を見込んだ受信前の上限) で、`Content-Length` が無くても読み取り中に `413` で拒否されます (#237, #337)。解析後の各フィールドには引き続き `MAX_TEXT_CLIP_BYTES` が適用されます。
 
