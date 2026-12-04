@@ -406,7 +406,7 @@ Jina Reader や要約の失敗は、URL クリップにおいてもエラース�
 | `MAX_IMAGE_BYTES` | `"10485760"` | 画像クリップで許可する最大バイト数 (ADR 0011)。 |
 | `MAX_TEXT_CLIP_BYTES` | `"1048576"` | 許可する最大バイト数。テキスト/Markdown クリップの本文と、URL・画像クリップの title/note/selection/tags/url フィールドに共通で適用される (#176)。 |
 | `ENABLE_SUMMARY` | `"true"` | 要約を有効にします。 |
-| `ENABLE_AUTO_TAGS` | `"false"` | 手動タグがない場合に LLM タグを生成します。旧名 `ENABLE_AUTO_TAG` も受け付けます。 |
+| `ENABLE_AUTO_TAGS` | `"false"` | 手動タグがない場合に LLM タグを生成します。旧名 `ENABLE_AUTO_TAG` は `ENABLE_AUTO_TAGS` が未設定のときだけ参照します。同梱の `wrangler.jsonc` には `ENABLE_AUTO_TAGS` があるため、旧名を追加せずその値を変更してください。 |
 | `AUTO_TAGS_ALLOWLIST` | `""` | 追加の固定ホスト名タグ。例: `zenn.dev:zenn,github.com:github`。 |
 | `SUMMARY_MODEL` | `"@cf/meta/llama-3.1-8b-instruct-fp8"` | Workers AI のモデル。 |
 | `SUMMARY_PROVIDER` | `"workers-ai"` | `"workers-ai"` または `"anthropic"`。 |

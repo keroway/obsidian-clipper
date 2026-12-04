@@ -403,7 +403,7 @@ Jina Reader and summary failures do not change the response to an error status f
 | `MAX_IMAGE_BYTES` | `"10485760"` | Maximum accepted image size in bytes for image clips (ADR 0011). |
 | `MAX_TEXT_CLIP_BYTES` | `"1048576"` | Maximum accepted size in bytes, shared by the text/markdown clip body and the title/note/selection/tags/url fields of URL and image clips (#176). |
 | `ENABLE_SUMMARY` | `"true"` | Enables summarization. |
-| `ENABLE_AUTO_TAGS` | `"false"` | Generates LLM tags when no manual tags are supplied. The legacy name `ENABLE_AUTO_TAG` is also accepted. |
+| `ENABLE_AUTO_TAGS` | `"false"` | Generates LLM tags when no manual tags are supplied. The legacy name `ENABLE_AUTO_TAG` is read only when `ENABLE_AUTO_TAGS` is unset. The bundled `wrangler.jsonc` sets `ENABLE_AUTO_TAGS`, so change that value rather than adding the legacy name. |
 | `AUTO_TAGS_ALLOWLIST` | `""` | Additional fixed hostname tags, for example `zenn.dev:zenn,github.com:github`. |
 | `SUMMARY_MODEL` | `"@cf/meta/llama-3.1-8b-instruct-fp8"` | Workers AI model. |
 | `SUMMARY_PROVIDER` | `"workers-ai"` | `"workers-ai"` or `"anthropic"`. |

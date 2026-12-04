@@ -44,7 +44,8 @@
     "ENABLE_SUMMARY": "true",
     // 手動タグが 0 件のとき本文から LLM タグを生成するか。"true" で有効化。
     // (ホスト名 allowlist タグは本設定に関わらず常に付与される)
-    // 旧名 ENABLE_AUTO_TAG (単数) も後方互換で受け付けるが、ENABLE_AUTO_TAGS を推奨。
+    // 旧名 ENABLE_AUTO_TAG (単数) は ENABLE_AUTO_TAGS が未設定のときだけ参照する。
+    // 下の行がある限り旧名は無視されるので、有効化はこの値を "true" にすること。
     "ENABLE_AUTO_TAGS": "false",
     // ホスト名ベースの固定タグ allowlist。"zenn.dev:zenn,github.com:github" 形式。
     // 既定ルール (zenn/qiita/note/hatena/x/github/youtube/slides) に追記マージされる。
