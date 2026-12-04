@@ -213,6 +213,8 @@ async function runModel(
   const started = Date.now()
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
+  // 非 2xx の本文が読めない・JSON でない場合もステータスを残す (#526)
+  let httpError: string | undefined
   try {
     const res = await fetch(
       `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`,
@@ -232,6 +234,7 @@ async function runModel(
         }),
       },
     )
+    if (!res.ok) httpError = `http ${res.status}`
     // 本番 (src/llm.ts) と同じく、不正 UTF-8 は U+FFFD に置換せず error 結果にする (#401)
     const raw = await readTextWithLimit(res, MODEL_RESPONSE_MAX_BYTES, {
       strictUtf8: true,
@@ -242,7 +245,7 @@ async function runModel(
         summary: '',
         latencyMs: Date.now() - started,
         foreign: [],
-        error: `response too large (> ${MODEL_RESPONSE_MAX_BYTES} bytes)`,
+        error: `${httpError ? `${httpError}: ` : ''}response too large (> ${MODEL_RESPONSE_MAX_BYTES} bytes)`,
       }
     }
     const data = JSON.parse(raw) as {
@@ -253,6 +256,7 @@ async function runModel(
     // 本文の読み取り・解析完了までを計測区間とし、成功/APIエラー/例外で揃える (#282)
     const latencyMs = Date.now() - started
     if (!res.ok || !data.success) {
+      // JSON の API エラーは従来どおりメッセージを優先する
       const msg =
         data.errors?.map((e) => e.message).join('; ') || `http ${res.status}`
       return { model, summary: '', latencyMs, foreign: [], error: msg }
@@ -305,7 +309,7 @@ async function runModel(
       foreign: [],
       error: controller.signal.aborted
         ? `timeout after ${timeoutMs}ms`
-        : (e as Error).message,
+        : (httpError ?? (e as Error).message),
     }
   } finally {
     clearTimeout(timer)
