@@ -134,7 +134,7 @@ function parseArgs(argv: string[]): {
 }
 
 // 同じ記事を複数サンプルとして数えないよう、最初の出現順で一意化する (#532)。
-// 同一判定は URL の直列化結果で行う (サンプルファイルの行は未正規化のため)。
+// 同一判定は URL の直列化結果で行う (buildReport は未直列化の入力も受けるため)。
 function uniqueUrls(urls: string[]): string[] {
   const seen = new Map<string, string>()
   for (const u of urls) {
@@ -144,17 +144,33 @@ function uniqueUrls(urls: string[]): string[] {
   return [...seen.values()]
 }
 
-// sample-articles.txt から URL を読む (# 始まりはコメント、空行は無視)。
-async function readSampleUrls(): Promise<string[]> {
+// サンプルファイルの本文を解析する (# 始まりはコメント、空行は無視)。
+// 有効行は CLI 引数と同じく http / https を検証して直列化し、不正行は行番号付きで返す (#537)。
+function parseSampleUrls(text: string): { urls: string[]; errors: string[] } {
+  const urls: string[] = []
+  const errors: string[] = []
+  for (const [i, line] of text.split('\n').entries()) {
+    const l = line.trim()
+    if (!l || l.startsWith('#')) continue
+    const href = parseHttpUrl(l)
+    if (href !== null) {
+      urls.push(href)
+    } else {
+      errors.push(
+        `sample-articles.txt ${i + 1} 行目: http / https の URL を指定してください: ${l}`,
+      )
+    }
+  }
+  return { urls, errors }
+}
+
+// sample-articles.txt から URL を読む。ファイルが読めなければ 0 件扱い。
+async function readSampleUrls(): Promise<{ urls: string[]; errors: string[] }> {
   const path = new URL('./sample-articles.txt', import.meta.url)
   try {
-    const text = await Bun.file(path).text()
-    return text
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l && !l.startsWith('#'))
+    return parseSampleUrls(await Bun.file(path).text())
   } catch {
-    return []
+    return { urls: [], errors: [] }
   }
 }
 
@@ -531,8 +547,15 @@ async function main() {
     )
     process.exit(1)
   }
+  const input =
+    argUrls.length > 0 ? { urls: argUrls, errors: [] } : await readSampleUrls()
+  // サンプルファイルの不正行も、取得を始める前にエラーにする (#537)
+  if (input.errors.length > 0) {
+    for (const e of input.errors) console.error(e)
+    process.exit(1)
+  }
   // 件数警告も重複を除いた本数で判定する (#532)
-  const urls = uniqueUrls(argUrls.length > 0 ? argUrls : await readSampleUrls())
+  const urls = uniqueUrls(input.urls)
   if (urls.length === 0) {
     console.error(
       'URL がありません。引数で渡すか scripts/sample-articles.txt に記載してください。',
@@ -566,6 +589,7 @@ export {
   fetchMarkdown,
   type ModelResult,
   parseArgs,
+  parseSampleUrls,
   runModel,
   uniqueUrls,
 }
