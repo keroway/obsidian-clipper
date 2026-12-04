@@ -115,7 +115,11 @@ export function renderNote(opts: {
 
   // ---- body ----
   const parts: string[] = [fm.join('\n'), '']
-  if (opts.title) parts.push(`# ${opts.title}`, '')
+  // 改行を含むと2行目以降が見出しの外に出るので見出しは1行にする。
+  // source_title には yamlEscape で元の値を残す (issue #541)。
+  if (opts.title) {
+    parts.push(`# ${opts.title.replace(/[\r\n]+/g, ' ').trim()}`, '')
+  }
   if (opts.url) parts.push(`<${opts.url}>`, '')
 
   if (opts.note) {

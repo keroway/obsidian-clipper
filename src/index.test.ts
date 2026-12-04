@@ -544,6 +544,20 @@ describe('renderNote', () => {
     expect(sourceTitleLine).toBe('source_title: "First\\n---\\nSecond"')
   })
 
+  // issue #541: 複数行 title の2行目以降が見出しの外に出る
+  it('joins a multiline title into a single heading and keeps source_title', () => {
+    for (const [eol, escaped] of [
+      ['\n', '\\n'],
+      ['\r\n', '\\r\\n'],
+      ['\r', '\\r'],
+    ]) {
+      const note = renderNote({ ...baseOpts, title: `12月4日${eol}定例会` })
+      expect(note).toContain('\n# 12月4日 定例会\n')
+      expect(note).toContain(`source_title: "12月4日${escaped}定例会"`)
+      expect(note).not.toContain('\r')
+    }
+  })
+
   // issue #148: NUL が frontmatter に素通しされ YAML 解析が壊れる
   it('escapes NUL and other control characters in title as \\xNN', () => {
     const note = renderNote({
