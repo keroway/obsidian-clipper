@@ -186,12 +186,12 @@ async function fetchMarkdown(
         `jina response too large (> ${JINA_RESPONSE_MAX_BYTES} bytes)`,
       )
     }
-    const body = raw.trim()
     // 本番 (src/fetch-article.ts) と同じく、ヘッダーのみの応答も空本文として扱う (#503)
-    if (body.length === 0 || isJinaHeaderOnly(body)) {
+    // trim は空判定にだけ使い、本文は先頭インデントを保つため原文を返す (#525)
+    if (raw.trim() === '' || isJinaHeaderOnly(raw)) {
       throw new Error('jina empty body')
     }
-    return body
+    return raw
   } catch (e) {
     if (controller.signal.aborted) {
       throw new Error(`jina timeout after ${timeoutMs}ms`)

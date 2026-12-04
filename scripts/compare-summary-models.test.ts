@@ -171,6 +171,25 @@ describe('fetchMarkdown', () => {
     }
   })
 
+  it('先頭がインデント付きの本文は、インデントを保ってモデルのプロンプトに渡す (#525)', async () => {
+    const original = globalThis.fetch
+    const text = '    first()\n    second()\n'
+    let prompt = ''
+    globalThis.fetch = (async (_: unknown, init?: RequestInit) => {
+      if (init?.method !== 'POST') return new Response(text, { status: 200 })
+      prompt = JSON.parse(init.body as string).messages[1].content
+      return jsonResponse({ success: true, result: { response: '要約' } })
+    }) as unknown as typeof fetch
+    try {
+      const md = await fetchMarkdown('https://example.invalid')
+      expect(md).toBe(text)
+      await runModel('acc', 'tok', 'model', md, undefined)
+      expect(prompt).toContain('    first()\n    second()')
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
   it('非2xx 応答では未読の本文ストリームを cancel して HTTP エラーを返す (#405)', async () => {
     const original = globalThis.fetch
     let cancelled = 0
