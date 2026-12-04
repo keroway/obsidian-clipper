@@ -138,6 +138,19 @@ describe('parseArgs (#480)', () => {
     expect(parseArgs(['httpfoo']).errors.length).toBe(1)
   })
 
+  it.each([
+    [['--models', '@cf/a', '--models=@cf/b']],
+    [['--models=@cf/a', '--models', '@cf/b']],
+    [['--models', '--models=@cf/b']],
+    [['--models=', '--models', '@cf/b']],
+  ])('--models の複数回指定 %j は引数エラーにする (#560)', (args) => {
+    const r = parseArgs([...args, 'https://example.com/a'])
+    expect(r.errors).toEqual([
+      '--models は 1 回だけ指定してください。複数の候補はカンマ区切りで指定できます。',
+    ])
+    expect(r.urls).toEqual(['https://example.com/a'])
+  })
+
   it('正常な引数では errors が空 (#510)', () => {
     const r = parseArgs(['--models', '@cf/x', 'https://example.com/a'])
     expect(r.errors).toEqual([])

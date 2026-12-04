@@ -111,6 +111,12 @@ function parseArgs(argv: string[]): {
   let modelsSpecified = false
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
+    // 後の指定で先の候補を黙って上書きしないよう、--models は 1 回に制限する (#560)。
+    if (modelsSpecified && (a === '--models' || a.startsWith('--models='))) {
+      errors.push(
+        '--models は 1 回だけ指定してください。複数の候補はカンマ区切りで指定できます。',
+      )
+    }
     if (a.startsWith('--models=')) {
       modelsSpecified = true
       models = splitModels(a.slice('--models='.length))
