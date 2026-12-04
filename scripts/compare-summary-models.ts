@@ -283,9 +283,11 @@ async function runModel(
     // 本文の読み取り・解析完了までを計測区間とし、成功/APIエラー/例外で揃える (#282)
     const latencyMs = Date.now() - started
     if (!res.ok || !data.success) {
-      // JSON の API エラーは従来どおりメッセージを優先する
+      // 非 2xx は API メッセージがあってもステータスを残す (#542)
+      const apiMessage = data.errors?.map((e) => e.message).join('; ')
       const msg =
-        data.errors?.map((e) => e.message).join('; ') || `http ${res.status}`
+        [httpError, apiMessage].filter(Boolean).join(': ') ||
+        `http ${res.status}`
       return { model, summary: '', latencyMs, foreign: [], error: msg }
     }
     // 本番 (src/llm.ts) と同じく、非文字列の response は要約として受理しない (#285)
