@@ -207,14 +207,34 @@ export async function fetchArticle(
   return { md: '', err: lastErr ?? 'fetch failed' }
 }
 
-// Retry-After (秒) を尊重しつつ、無ければ指数バックオフ (0.5s, 1s, ...)
+// RFC 9110 5.6.7 の HTTP-date 3 形式 (IMF-fixdate / rfc850 / asctime)。
+// Date.parse は '-1' なども日付として受けるため、形式を確認してから渡す (#554)。
+// いずれも日 (day) を第 1 グループで取り出す。
+const GMT_DATE_RE =
+  /^[A-Z][a-z]{2,8}, (\d{2})[ -][A-Z][a-z]{2}[ -]\d{2}(?:\d{2})? \d{2}:\d{2}:\d{2} GMT$/
+const ASCTIME_DATE_RE =
+  /^[A-Z][a-z]{2} [A-Z][a-z]{2} ([ \d]\d) \d{2}:\d{2}:\d{2} \d{4}$/
+
+function parseHttpDate(value: string): number {
+  const gmt = GMT_DATE_RE.exec(value)
+  const match = gmt ?? ASCTIME_DATE_RE.exec(value)
+  if (!match) return Number.NaN
+  // asctime はタイムゾーン表記が無いが UTC と解釈する
+  const ms = Date.parse(gmt ? value : `${value} GMT`)
+  // 存在しない暦日 (31 Nov 等) は翌月へ繰り上がって解析されるので弾く
+  return new Date(ms).getUTCDate() === Number(match[1]) ? ms : Number.NaN
+}
+
+// Retry-After (秒 / HTTP 日付) を尊重しつつ (上限 10 秒)、
+// 無いか解釈できなければ指数バックオフ (0.5s, 1s, ...)
 function retryDelayMs(res: Response | null, attempt: number): number {
-  if (res) {
-    const ra = res.headers.get('retry-after')
-    if (ra) {
-      const sec = Number(ra)
-      if (Number.isFinite(sec) && sec >= 0) return Math.min(sec * 1000, 10_000)
-    }
+  const ra = res?.headers.get('retry-after')
+  if (ra) {
+    const sec = Number(ra)
+    const ms = Number.isFinite(sec)
+      ? sec * 1000
+      : Math.max(parseHttpDate(ra) - Date.now(), 0)
+    if (Number.isFinite(ms) && ms >= 0) return Math.min(ms, 10_000)
   }
   return 500 * 2 ** attempt
 }

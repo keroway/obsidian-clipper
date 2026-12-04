@@ -2452,6 +2452,49 @@ describe('fetchArticle', () => {
     })
   })
 
+  // #554: Retry-After は秒数と HTTP 日付の両方を受ける (RFC 9110 10.2.3)
+  it.each([
+    ['秒数', '5', 5000],
+    ['IMF-fixdate', 'Sat, 05 Dec 2026 00:00:05 GMT', 5000],
+    ['rfc850', 'Saturday, 05-Dec-26 00:00:05 GMT', 5000],
+    ['asctime', 'Sat Dec  5 00:00:05 2026', 5000],
+    ['上限超過の日付', 'Sat, 05 Dec 2026 00:01:00 GMT', 10_000],
+    ['過去の日付', 'Fri, 04 Dec 2026 23:59:00 GMT', 0],
+    ['解釈できない値', 'soon', 500],
+    ['負の秒数', '-1', 500],
+    ['存在しない月', 'Sat, 05 Foo 2026 00:00:05 GMT', 500],
+    ['存在しない暦日', 'Tue, 31 Nov 2026 00:00:05 GMT', 500],
+    ['存在しない暦日 (asctime)', 'Tue Nov 31 00:00:05 2026', 500],
+  ])('Retry-After が%sのときの待機時間', async (_label, header, expected) => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 5))
+    const realSetTimeout = globalThis.setTimeout
+    const delays: number[] = []
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
+      fn: () => void,
+      ms: number,
+    ) => {
+      // 20_000 は Jina の abort タイマーなので記録も短縮もしない
+      if (ms === 20_000) return realSetTimeout(fn, ms)
+      delays.push(ms)
+      return realSetTimeout(fn, 0)
+    }) as typeof setTimeout)
+    let calls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      calls++
+      if (calls === 1) {
+        return new Response('x', {
+          status: 429,
+          headers: { 'Retry-After': header },
+        })
+      }
+      return new Response('Title: T\n\nOK.', { status: 200 })
+    })
+
+    const r = await fetchArticle('https://example.com/ra', jinaOnlyEnv)
+    expect(delays).toEqual([expected])
+    expect(r.via).toBe('jina-retry')
+  })
+
   it('does not fall back to browser-rendering on non-retryable status (404) even when BR is enabled', async () => {
     let brCalls = 0
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
