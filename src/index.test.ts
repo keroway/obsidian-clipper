@@ -1917,6 +1917,29 @@ describe('fetchArticle', () => {
     expect(r.err).toBeUndefined()
   })
 
+  it('does not take a Title line in browser-rendering markdown as the title (#552)', async () => {
+    const markdown = '# Heading\n\n```\nTitle: Example record\n```\n'
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const u = input.toString()
+      if (u.includes('/browser-rendering/markdown')) {
+        return new Response(
+          JSON.stringify({ success: true, result: markdown }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+      return new Response('unavailable', {
+        status: 503,
+        headers: { 'retry-after': '0' },
+      })
+    })
+
+    const r = await fetchArticle('https://example.com/c', brEnv)
+
+    expect(r.via).toBe('browser-rendering')
+    expect(r.md).toBe(markdown)
+    expect(r.title).toBeUndefined()
+  })
+
   const partialEnvs: Array<[string, Bindings]> = [
     ['only CF_ACCOUNT_ID', { CF_ACCOUNT_ID: 'acc-123' } as Bindings],
     [
