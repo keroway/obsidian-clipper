@@ -353,10 +353,16 @@ Saved with `source: web-clip` frontmatter, under `INBOX_FOLDER`.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `markdown` | `string` | One of `markdown`/`text` | Markdown body, embedded as-is under `## 本文` (up to `MAX_TEXT_CLIP_BYTES`, default 1 MiB). |
-| `text` | `string` | One of `markdown`/`text` | Plain text body (used when `markdown` is absent; same size limit as `markdown`). |
+| `text` | `string` | One of `markdown`/`text` | Plain text body (used when `markdown` is absent or contains only whitespace and `text` has non-whitespace content; same size limit as `markdown`). |
 | `title` | `string` | No | Explicit title. Falls back to the first non-empty line, then the note (up to `MAX_TEXT_CLIP_BYTES`; #178). |
 | `note` | `string` | No | User note. Saved as a `> [!note]` callout (up to `MAX_TEXT_CLIP_BYTES`; #178). |
 | `tags` | `string[]` | No | Additional tags merged with `clipped`. No host/LLM tags (no URL/article fetch). |
+
+Body selection and acceptance rules:
+
+- A `markdown` with non-whitespace content is used first; otherwise a `text` with non-whitespace content is used.
+- At least one of `markdown`/`text` must be a non-empty string. Sending only `note`, or `note` with empty-string `markdown`/`text`, returns `400`.
+- If neither has non-whitespace content, the request is accepted only when `note` has non-whitespace content (a memo-only clip, e.g. `{"text": " ", "note": "memo"}`). Otherwise it returns `400`.
 
 Saved with `source: text-clip` frontmatter (no `source_url`), under `INBOX_FOLDER`. No summarization, auto-tagging, or URL-based duplicate detection.
 
