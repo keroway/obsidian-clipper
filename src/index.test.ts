@@ -2087,6 +2087,31 @@ describe('fetchArticle', () => {
     expect(ok.md).toBe('ok 😀 � end')
   })
 
+  it('keeps leading indentation of browser-rendering markdown and treats whitespace-only as empty (#520)', async () => {
+    const respond = (result: string) =>
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        if (input.toString().startsWith('https://r.jina.ai/')) {
+          return new Response('rate', {
+            status: 429,
+            headers: { 'retry-after': '0' },
+          })
+        }
+        return Response.json({ success: true, result })
+      })
+
+    const indented = '    const a = 1\n    const b = 2\n'
+    respond(indented)
+    const ok = await fetchArticle('https://example.com/br-indent', brEnv)
+    expect(ok.via).toBe('browser-rendering')
+    expect(ok.md).toBe(indented)
+
+    respond('  \n\t\n  ')
+    const empty = await fetchArticle('https://example.com/br-blank', brEnv)
+    expect(empty.md).toBe('')
+    expect(empty.via).toBeUndefined()
+    expect(empty.err).toContain('browser-rendering empty')
+  })
+
   it('treats jina 200 with empty body as a failure, not success (#149)', async () => {
     let calls = 0
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
