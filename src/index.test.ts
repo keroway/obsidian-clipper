@@ -2087,6 +2087,31 @@ describe('fetchArticle', () => {
     expect(ok.md).toBe('ok 😀 � end')
   })
 
+  it('keeps leading indentation of browser-rendering markdown and treats whitespace-only as empty (#520)', async () => {
+    const respond = (result: string) =>
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        if (input.toString().startsWith('https://r.jina.ai/')) {
+          return new Response('rate', {
+            status: 429,
+            headers: { 'retry-after': '0' },
+          })
+        }
+        return Response.json({ success: true, result })
+      })
+
+    const indented = '    const a = 1\n    const b = 2\n'
+    respond(indented)
+    const ok = await fetchArticle('https://example.com/br-indent', brEnv)
+    expect(ok.via).toBe('browser-rendering')
+    expect(ok.md).toBe(indented)
+
+    respond('  \n\t\n  ')
+    const empty = await fetchArticle('https://example.com/br-blank', brEnv)
+    expect(empty.md).toBe('')
+    expect(empty.via).toBeUndefined()
+    expect(empty.err).toContain('browser-rendering empty')
+  })
+
   it('treats jina 200 with empty body as a failure, not success (#149)', async () => {
     let calls = 0
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
@@ -5244,6 +5269,23 @@ describe('POST /clip - text/markdown clip', () => {
     // biome-ignore lint/style/noNonNullAssertion: assertion above guarantees non-null
     const content = await stored!.text()
     expect(content).toMatch(/^# memo only$/m)
+  })
+
+  it('複数行の note だけがタイトル候補のとき最初の非空行だけをタイトルにし、全文は callout に1回だけ残す (#516)', async () => {
+    const res = await postJson({ text: ' ', note: '議事メモ\n\n次の作業' })
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { path: string }
+    expect(json.path).toContain('議事メモ')
+    expect(json.path).not.toContain('次の作業')
+
+    const stored = await env.VAULT.get(json.path)
+    // biome-ignore lint/style/noNonNullAssertion: assertion above guarantees non-null
+    const content = await stored!.text()
+    expect(content).toMatch(/^source_title: .*議事メモ/m)
+    expect(content).not.toMatch(/^source_title: .*次の作業/m)
+    expect(content).toMatch(/^# 議事メモ$/m)
+    expect(content.split('次の作業').length - 1).toBe(1)
+    expect(content).toContain('> 次の作業')
   })
 
   it('空白だけの title は無視して本文の最初の非空行にフォールバックする (#307)', async () => {
