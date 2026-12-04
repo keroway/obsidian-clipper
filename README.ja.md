@@ -353,10 +353,16 @@ JSON リクエストボディ全体の上限は `36 × MAX_TEXT_CLIP_BYTES + 64 
 | フィールド | 型 | 必須 | 説明 |
 | --- | --- | --- | --- |
 | `markdown` | `string` | `markdown`/`text` のいずれか | Markdown 本文。`## 本文` 配下にそのまま埋め込まれます (`MAX_TEXT_CLIP_BYTES`、既定 1 MiB まで)。 |
-| `text` | `string` | `markdown`/`text` のいずれか | プレーンテキスト本文 (`markdown` が無い場合に使用。上限は `markdown` と同じ)。 |
+| `text` | `string` | `markdown`/`text` のいずれか | プレーンテキスト本文 (`markdown` が無いか空白だけで、`text` に空白以外の内容がある場合に使用。上限は `markdown` と同じ)。 |
 | `title` | `string` | いいえ | 明示的なタイトル。未指定時は本文の最初の非空行、次に note にフォールバックします (`MAX_TEXT_CLIP_BYTES` まで; #178)。 |
 | `note` | `string` | いいえ | ユーザーメモ。`> [!note]` callout として保存されます (`MAX_TEXT_CLIP_BYTES` まで; #178)。 |
 | `tags` | `string[]` | いいえ | 追加タグ。`clipped` と統合されます (URL/本文取得を行わないため、ホスト名/LLM タグは付きません)。 |
+
+本文の選択と受理の条件:
+
+- 空白以外の内容がある `markdown` を最優先し、無ければ空白以外の内容がある `text` を使います。
+- `markdown`/`text` の少なくとも一方は空でない文字列である必要があります。`note` だけを送る場合や、`markdown`/`text` が空文字列で `note` がある場合は `400` です。
+- どちらにも空白以外の内容が無い場合は、`note` に空白以外の内容があるときだけ受理します (メモのみのクリップ。例: `{"text": " ", "note": "メモ"}`)。それ以外は `400` です。
 
 `source: text-clip` frontmatter (`source_url` なし) で `INBOX_FOLDER` 配下に保存されます。
 要約・自動タグ・URL ベースの重複検知は行われません。
