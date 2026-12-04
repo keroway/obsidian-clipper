@@ -1574,6 +1574,16 @@ describe('parseTagList（#507）', () => {
   it('有効候補がゼロなら空配列を返す', () => {
     expect(parseTagList('***, ,、')).toEqual([])
   })
+
+  it.each([
+    ['CR', '\r'],
+    ['LF', '\n'],
+    ['CRLF', '\r\n'],
+  ])('%s 区切りの候補を別々のタグとして扱う (#553)', (_name, eol) => {
+    expect(
+      parseTagList(['Obsidian', 'Markdown', 'Dataview'].join(eol)),
+    ).toEqual(['Obsidian', 'Markdown', 'Dataview'])
+  })
 })
 
 describe('hostTagsFor', () => {
