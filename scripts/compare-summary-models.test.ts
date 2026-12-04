@@ -586,6 +586,31 @@ describe('runModel', () => {
       globalThis.fetch = original
     }
   })
+
+  it.each([
+    ['HTML 本文', '<html>Bad Gateway</html>', 'http 502'],
+    ['空本文', '', 'http 502'],
+    ['JSON の null', 'null', 'http 502'],
+    [
+      'JSON の API エラー',
+      '{"success":false,"errors":[{"message":"boom"}]}',
+      'boom',
+    ],
+  ])(
+    '非 2xx の %s はステータスまたは API メッセージを残す (#526)',
+    async (_name, body, expected) => {
+      const original = globalThis.fetch
+      globalThis.fetch = (async () =>
+        new Response(body, { status: 502 })) as unknown as typeof fetch
+      try {
+        const r = await runModel('acc', 'tok', 'model', 'body', undefined)
+        expect(r.error).toBe(expected)
+        expect(classifyResult(r)).toBe('error')
+      } finally {
+        globalThis.fetch = original
+      }
+    },
+  )
 })
 
 describe('classifyResult', () => {
