@@ -84,13 +84,19 @@ function splitModels(value: string): string[] {
 }
 
 // 記事引数は URL として解析し、http / https のみ許可する (#510)。スキームは大文字小文字を問わない。
-function isHttpUrl(s: string): boolean {
+// 受理時は解析済み URL の直列化結果 (href) を返す。元の文字列を取得に使うと、
+// `https:example.com/article` のように解析で補完される部分が取得 URL に反映されない (#517)。
+function parseHttpUrl(s: string): string | null {
   try {
     const u = new URL(s)
-    return u.protocol === 'http:' || u.protocol === 'https:'
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null
   } catch {
-    return false
+    return null
   }
+}
+
+function isHttpUrl(s: string): boolean {
+  return parseHttpUrl(s) !== null
 }
 
 function parseArgs(argv: string[]): {
@@ -118,8 +124,8 @@ function parseArgs(argv: string[]): {
       models = isValue ? splitModels(next) : []
     } else if (a.startsWith('-')) {
       errors.push(`未知のオプション: ${a}`)
-    } else if (isHttpUrl(a)) {
-      urls.push(a)
+    } else if (parseHttpUrl(a) !== null) {
+      urls.push(parseHttpUrl(a) as string)
     } else {
       errors.push(`記事引数は http / https の URL を指定してください: ${a}`)
     }

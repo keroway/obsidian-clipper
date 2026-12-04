@@ -309,7 +309,8 @@ async function fetchViaBrowserRendering(
       )
     }
     if (new TextEncoder().encode(md).byteLength > maxBytes) return null
-    return md.trim()
+    // trim は空本文の判定にだけ使う。先頭インデント (コードブロック) を残す (#520)。
+    return md.trim() === '' ? '' : md
   } finally {
     clear()
   }

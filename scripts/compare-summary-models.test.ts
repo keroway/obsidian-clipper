@@ -49,7 +49,16 @@ describe('parseArgs (#480)', () => {
 
   it('大文字スキームの URL も記事として受理する (#510)', () => {
     const r = parseArgs(['HTTPS://example.com/article'])
-    expect(r.urls).toEqual(['HTTPS://example.com/article'])
+    expect(r.urls).toEqual(['https://example.com/article'])
+    expect(r.errors).toEqual([])
+  })
+
+  it('受理した URL は解析済みの直列化結果にして取得へ渡す (#517)', () => {
+    const r = parseArgs(['https:example.com/article', 'https://example.com'])
+    expect(r.urls).toEqual([
+      'https://example.com/article',
+      'https://example.com/',
+    ])
     expect(r.errors).toEqual([])
   })
 

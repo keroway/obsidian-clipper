@@ -193,3 +193,35 @@ JSON ではなく **multipart/form-data** で送る別のショートカット
 `embed=1` または `title`/`note`/`tags` を指定したときに、`![[...]]` で埋め込んだ
 companion ノートが `Inbox/` にも作られる。画像の保存後にノートの保存だけ失敗した場合は
 `noteFailed: true` の部分成功 (HTTP 200、画像の `path` は返る) になる。
+
+### (任意) 画像クリップの Response Handling
+
+HTTP 200 だけでは結果を判定できない。画像クリップでは応答 JSON の下記キーを見て分岐する
+(手順 3 の URL クリップと同じく、HTTP Shortcuts の具体的な UI 操作・スクリプト構文は
+この文書では未検証)。
+
+| キー | 意味 |
+|------|------|
+| `ok` | 画像を今回新しく保存したか。`false` はエラー応答、または重複 |
+| `duplicate` | `true` なら同じ内容の画像を保存済み。画像は新規保存されないが、ノート生成を指定した場合は新しいノートが作られうる |
+| `path` | **画像**の保存先 (重複のときは既存画像のパス)。ノートのパスではない |
+| `embedded` | `true` なら今回ノートが作られた。画像のみの保存では `false` が正常 |
+| `notePath` | 今回作られた**ノート**の保存先 (`embedded: true` のとき) |
+| `noteFailed` | ノートの生成を指定したが保存に失敗した (画像は保存済み) |
+| `indexFailed` | 重複検知インデックスの更新失敗 (理由は `indexFailReason`)。画像は保存済み。新規保存の応答にだけ入る |
+| `error` | エラー応答のときだけ入る |
+
+`duplicate` を先に判定し、次に `ok`、続けて `noteFailed` / `indexFailed` を見る。
+`embedded: false` だけでは失敗と判断しない。
+
+| 応答 | 期待する扱い |
+|------|--------------|
+| `ok: true`、`embedded: false`、フラグなし | 通常保存 (画像のみ)。画像の `path` を表示 |
+| `ok: true`、`embedded: true`、フラグなし | 通常保存 (画像とノート)。画像の `path` とノートの `notePath` を区別して表示 |
+| `ok: true`、`noteFailed: true` | 部分成功。画像は保存済み、ノートは失敗。画像の `path` を表示 |
+| `ok: true`、`indexFailed: true` | 部分成功。画像は保存済み、インデックス更新は失敗。`path` (あれば `notePath` も) を表示 |
+| `ok: true`、`noteFailed` と `indexFailed` がともに `true` | 両方の失敗を示し、画像の `path` を表示 |
+| `ok: false`、`duplicate: true`、`embedded: false`、`noteFailed` なし | 画像のみ重複 (何も新規保存されない)。既存画像の `path` を表示 |
+| `ok: false`、`duplicate: true`、`embedded: true` | 画像は重複、ノートは新規作成。既存画像の `path` と新しい `notePath` を表示 |
+| `ok: false`、`duplicate: true`、`noteFailed: true` | 画像は重複、ノート生成は失敗。既存画像の `path` を表示 |
+| `ok: false`(重複でない)/ HTTP 4xx・5xx | 保存失敗。`error` を示す |
