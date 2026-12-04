@@ -330,7 +330,9 @@ branches on `Content-Type` and body content to accept three kinds of input
 | Header | Required | Value |
 | --- | --- | --- |
 | `Authorization` | Yes | `Bearer <SHARED_SECRET>` |
-| `Content-Type` | Yes | `application/json` (URL / text clips) or `multipart/form-data` (image clips) |
+| `Content-Type` | Image clips only | `multipart/form-data` (required; selects the image path). `application/json` is recommended for URL / text clips |
+
+Any request whose `Content-Type` does not start with `multipart/form-data` is read as JSON. The current implementation therefore also accepts a JSON body when the header is omitted.
 
 #### URL clip (`Content-Type: application/json`, `url` present)
 
