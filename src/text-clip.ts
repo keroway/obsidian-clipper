@@ -95,13 +95,22 @@ export async function saveTextClip(
   const stamp = jstStamp(now)
   // 明示 title → 本文の最初の非空行 (見出し記号は除去) → note の順で有効タイトルを決め、
   // ファイル名 (slug) と保存ノートの source_title / 見出しの両方に同じ値を使う (#268)。
-  const firstLine = bodyText
-    .split(/\r\n|\r|\n/)
-    .find((l) => l.trim().length > 0)
-    ?.trim()
-    .replace(/^#{1,6}\s+/, '')
+  // note は複数行になりうるので、全文ではなく最初の非空行だけをタイトルにする (#516)。
+  // note 全文は renderNote の callout に残る。
+  const firstLineOf = (s: string | undefined): string | undefined =>
+    s
+      ?.split(/\r\n|\r|\n/)
+      .find((l) => l.trim().length > 0)
+      ?.trim()
+      .replace(/^#{1,6}\s+/, '')
   const title =
-    payload.title?.trim() || firstLine || payload.note?.trim() || undefined
+    payload.title?.trim() ||
+    firstLineOf(bodyText) ||
+    payload.note
+      ?.split(/\r\n|\r|\n/)
+      .find((l) => l.trim().length > 0)
+      ?.trim() ||
+    undefined
   const slug = makeSlug(title ?? 'note', 'note')
   const uniq = crypto.randomUUID().slice(0, 8)
   const filename = `${stamp}_${slug}_${uniq}.md`
