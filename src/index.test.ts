@@ -6278,6 +6278,24 @@ describe('POST /clip - image clip', () => {
     expect(content).toContain('My Screenshot')
   })
 
+  it('空白だけの title は source_title と見出しを省いて埋め込みノートを作る (#547)', async () => {
+    const res = await postImage(
+      { embed: '1', title: ' \t ' },
+      'blank-title-547.png',
+      pngBytes(147),
+    )
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { embedded: boolean; notePath: string }
+    expect(json.embedded).toBe(true)
+
+    const stored = await env.VAULT.get(json.notePath)
+    // biome-ignore lint/style/noNonNullAssertion: embedded:true なのでノートは存在する
+    const content = await stored!.text()
+    expect(content).not.toContain('source_title')
+    expect(content).not.toMatch(/^# /m)
+    expect(content).toContain('![[Attachments/')
+  })
+
   it('ATTACHMENTS_FOLDER に Wiki リンク特殊文字があり埋め込み指定なら画像 PUT 前に 400 (#426)', async () => {
     const testEnv = env as typeof env & { ATTACHMENTS_FOLDER?: string }
     const original = testEnv.ATTACHMENTS_FOLDER

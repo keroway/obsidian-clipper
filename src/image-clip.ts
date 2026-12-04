@@ -193,7 +193,8 @@ export async function saveImageClip(
     const tags = mergeTags(['clipped', ...manualTags])
     const noteBody = renderNote({
       source: 'image-clip',
-      title: typeof title === 'string' ? title : undefined,
+      // 空白だけの title は未指定扱いにし、空の見出しを作らない (#547)
+      title: typeof title === 'string' && title.trim() ? title : undefined,
       note: typeof note === 'string' ? note : undefined,
       tags,
       body: `![[${embedTarget}]]`,
