@@ -1656,6 +1656,24 @@ describe('autoTagsEnabled', () => {
   it('false when neither is set', () => {
     expect(autoTagsEnabled({} as Bindings)).toBe(false)
   })
+
+  it('ENABLE_AUTO_TAGS="false" wins over legacy "true" (#540)', () => {
+    expect(
+      autoTagsEnabled({
+        ENABLE_AUTO_TAGS: 'false',
+        ENABLE_AUTO_TAG: 'true',
+      } as Bindings),
+    ).toBe(false)
+  })
+
+  it('ENABLE_AUTO_TAGS="true" wins over legacy "false" (#540)', () => {
+    expect(
+      autoTagsEnabled({
+        ENABLE_AUTO_TAGS: 'true',
+        ENABLE_AUTO_TAG: 'false',
+      } as Bindings),
+    ).toBe(true)
+  })
 })
 
 // ─────────────────────────── fetchArticle (retry + fallback) ───────────────────────────

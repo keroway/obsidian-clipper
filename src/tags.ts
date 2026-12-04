@@ -146,9 +146,10 @@ export function parseTagList(s: string): string[] {
   return out
 }
 
-// ENABLE_AUTO_TAGS (新) または ENABLE_AUTO_TAG (旧・後方互換) のいずれかが 'true' なら有効。
+// ENABLE_AUTO_TAGS (新) が設定されていればその値だけで判定し、
+// 未設定のときに限り ENABLE_AUTO_TAG (旧・後方互換) を参照する (#540)。
 export function autoTagsEnabled(env: Bindings): boolean {
-  return isTrueVar(env.ENABLE_AUTO_TAGS) || isTrueVar(env.ENABLE_AUTO_TAG)
+  return isTrueVar(env.ENABLE_AUTO_TAGS ?? env.ENABLE_AUTO_TAG)
 }
 
 // 真偽値 vars は前後空白と大文字小文字を無視して 'true' のみ真とする (#449)。
