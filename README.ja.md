@@ -330,7 +330,9 @@ Worker は `Content-Type` とボディの内容によって 3 種類の入力 (A
 | ヘッダ | 必須 | 値 |
 | --- | --- | --- |
 | `Authorization` | はい | `Bearer <SHARED_SECRET>` |
-| `Content-Type` | はい | `application/json` (URL / テキストクリップ) または `multipart/form-data` (画像クリップ) |
+| `Content-Type` | 画像クリップのみ | `multipart/form-data` (必須。画像経路を選びます)。URL / テキストクリップでは `application/json` を推奨 |
+
+`Content-Type` が `multipart/form-data` で始まらないリクエストは JSON として読み取ります。そのため現行の実装は、ヘッダーを省略した JSON ボディも受理します。
 
 #### URL クリップ (`Content-Type: application/json`、`url` あり)
 
