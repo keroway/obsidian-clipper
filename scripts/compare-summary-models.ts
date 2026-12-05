@@ -357,7 +357,21 @@ async function runModel(
 function deriveHeading(md: string): string | undefined {
   // 区切りは行内の半角スペース/タブに限り次行を拾わない。
   // 空見出し (`#` や `# ##`) は飛ばして次の見出しを探す (#581)
-  return md.match(/^#[ \t]+(?![ \t]*#+[ \t]*$)(.*\S.*)$/m)?.[1]?.trim()
+  // フェンス内の行 (シェルのコメントなど) は見出しではない (#587)。
+  // 開閉の条件は CommonMark 4.5: 閉じは同じ記号で開き以上の長さ、閉じ忘れは末尾まで。
+  let fence: string | undefined
+  for (const line of md.split(/\r\n|\r|\n/)) {
+    if (fence) {
+      const close = line.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/)?.[1]
+      if (close?.startsWith(fence)) fence = undefined
+      continue
+    }
+    fence = line.match(/^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/)?.[1]
+    if (fence) continue
+    const heading = line.match(/^#[ \t]+(?![ \t]*#+[ \t]*$)(.*\S.*)$/)?.[1]
+    if (heading) return heading.trim()
+  }
+  return undefined
 }
 
 // モデル1回分の実行結果を4分類のどれかに落とす。空/空白のみの要約は
