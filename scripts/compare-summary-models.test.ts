@@ -873,6 +873,26 @@ describe('buildReport', () => {
     },
   )
 
+  it.each([
+    ['CRLF', '\r\n'],
+    ['CR', '\r'],
+    ['LF', '\n'],
+  ])(
+    '%s 区切りの本文取得エラーは空行を含め全行を単一の引用に収める (#596)',
+    async (_name, eol) => {
+      const report = await buildReport(['https://a.example'], models, {
+        fetchMarkdown: async () => {
+          throw new Error(['read failed', '', 'second line'].join(eol))
+        },
+        runModel: async (model) => okResult(model, '要約'),
+      })
+
+      expect(report).toContain(
+        '\n\n> ⚠ 本文取得失敗: read failed\n> \n> second line\n\n## 集計',
+      )
+    },
+  )
+
   it('全件本文取得失敗のとき、モデル実行0回・比較不成立を集計に反映する', async () => {
     const report = await buildReport(
       ['https://a.example', 'https://b.example'],
