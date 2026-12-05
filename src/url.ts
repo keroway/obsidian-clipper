@@ -92,7 +92,8 @@ export function normalizeUrl(input: string): string {
     })
     if (kept.length !== pairs.length) {
       // search セッターは先頭の `?` を 1 つ除くため、`?` で始まるキーを保つよう前置する
-      u.search = kept.length === 0 ? '' : `?${kept.join('&')}`
+      // 末尾の `&` 由来の空要素しか残らない場合は `?` ごと消す (#624)
+      u.search = kept.every((pair) => pair === '') ? '' : `?${kept.join('&')}`
     }
   }
   // 末尾の / は残す/消すで割れるので触らない
