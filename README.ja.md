@@ -392,7 +392,7 @@ JSON リクエストボディ全体の上限は `36 × MAX_TEXT_CLIP_BYTES + 64 
 | ステータス | 内容 |
 | --- | --- |
 | `200` | 成功 JSON または重複 JSON |
-| `400` | `{ ok: false, error: 'invalid JSON body' \| 'url, or markdown/text is required' \| 'invalid url' \| 'invalid multipart body' \| 'image file is required' }` |
+| `400` | `{ ok: false, error: 'invalid JSON body' \| 'url, or markdown/text is required' \| 'invalid url' \| 'invalid multipart body' \| 'image file is required' \| 'Bad Request' }`（`'Bad Request'` は `Authorization` ヘッダーの形式不正） |
 | `401` | `{ ok: false, error: 'Unauthorized' }` |
 | `413` | `{ ok: false, error: 'image too large' \| 'text clip too large' \| 'title too large' \| 'note too large' \| 'selection too large' \| 'url too large' \| 'tags too large' \| 'too many tags' \| 'request body too large' }` |
 | `415` | `{ ok: false, error: 'unsupported image type' }` |

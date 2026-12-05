@@ -6121,6 +6121,30 @@ describe('エラーレスポンスの形（#77）', () => {
     const json = (await res.json()) as { ok: boolean; error: string }
     expect(json.ok).toBe(false)
   })
+
+  it.each([
+    [undefined, 401, 'Unauthorized', 'Bearer realm=""'],
+    ['Bearer wrong', 401, 'Unauthorized', 'Bearer error="invalid_token"'],
+    ['Basic wrong', 400, 'Bad Request', 'Bearer error="invalid_request"'],
+    ['Bearer abc def', 400, 'Bad Request', 'Bearer error="invalid_request"'],
+  ])(
+    '認証エラー (%s) は error と WWW-Authenticate を返す (#623)',
+    async (authorization, status, error, challenge) => {
+      const res = await SELF.fetch('http://example.com/clip', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(authorization ? { Authorization: authorization } : {}),
+        },
+        body: JSON.stringify({ url: 'https://example.com/a' }),
+      })
+
+      expect(res.status).toBe(status)
+      expect(res.headers.get('WWW-Authenticate')).toBe(challenge)
+      expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*')
+      expect(await res.json()).toEqual({ ok: false, error })
+    },
+  )
 })
 
 describe('resolveMaxImageBytes', () => {

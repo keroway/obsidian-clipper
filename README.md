@@ -389,7 +389,7 @@ If the same image bytes are re-posted and `embed` is `1` or any of `title`/`note
 | Status | Body |
 | --- | --- |
 | `200` | Success JSON or duplicate JSON |
-| `400` | `{ ok: false, error: 'invalid JSON body' \| 'url, or markdown/text is required' \| 'invalid url' \| 'invalid multipart body' \| 'image file is required' }` |
+| `400` | `{ ok: false, error: 'invalid JSON body' \| 'url, or markdown/text is required' \| 'invalid url' \| 'invalid multipart body' \| 'image file is required' \| 'Bad Request' }` (`'Bad Request'` means a malformed `Authorization` header) |
 | `401` | `{ ok: false, error: 'Unauthorized' }` |
 | `413` | `{ ok: false, error: 'image too large' \| 'text clip too large' \| 'title too large' \| 'note too large' \| 'selection too large' \| 'url too large' \| 'tags too large' \| 'too many tags' \| 'request body too large' }` |
 | `415` | `{ ok: false, error: 'unsupported image type' }` |
