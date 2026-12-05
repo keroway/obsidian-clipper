@@ -831,6 +831,29 @@ describe('buildReport', () => {
     },
   )
 
+  it.each([
+    ['~~~sh\n# Enable debug logging\n~~~\n\n# Installation', 'Installation'],
+    ['```sh\r\n# comment\r\n```\r\n# Installation\r\n', 'Installation'],
+    ['  ````\n```\n# comment\n````\n# Installation', 'Installation'],
+    [
+      '~~~\n```\n# comment\n~~~ not-a-close\n# still code\n~~~\n# After',
+      'After',
+    ],
+    ['``` inline ``` text\n# Installation', 'Installation'],
+    ['~~~sh\n# comment\n~~~\nBody', 'https://example.com/a'],
+    ['```sh\n# unclosed', 'https://example.com/a'],
+  ])(
+    'コードブロック内の行を記事見出しにしない: %j (#587)',
+    async (body, heading) => {
+      const report = await buildReport(['https://example.com/a'], ['model-a'], {
+        fetchMarkdown: async () => `Title:\nMarkdown Content:\n${body}`,
+        runModel: async (model) => okResult(model, '要約'),
+      })
+
+      expect(report).toContain(`\n## ${heading}\n`)
+    },
+  )
+
   it('全件本文取得失敗のとき、モデル実行0回・比較不成立を集計に反映する', async () => {
     const report = await buildReport(
       ['https://a.example', 'https://b.example'],
