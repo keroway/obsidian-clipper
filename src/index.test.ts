@@ -192,6 +192,17 @@ describe('normalizeUrl', () => {
     expect(normalizeUrl(input)).toBe('https://x.com/user/status/999')
   })
 
+  it('末尾ドット付きの旧 Twitter ホストも x.com に揃える（#585）', () => {
+    for (const host of ['twitter.com.', 'mobile.twitter.com.']) {
+      expect(normalizeUrl(`https://${host}/user/status/123?s=20`)).toBe(
+        'https://x.com/user/status/123',
+      )
+    }
+    expect(normalizeUrl('https://nottwitter.com./a')).toBe(
+      'https://nottwitter.com./a',
+    )
+  })
+
   it('preserves non-tracking query params', () => {
     const input = 'https://example.com/search?q=cloudflare+workers&page=2'
     expect(normalizeUrl(input)).toBe(
@@ -4181,6 +4192,26 @@ describe('POST /clip - duplicate detection', () => {
     expect(json2.ok).toBe(false)
     expect(json2.duplicate).toBe(true)
     expect(json2.path).toBe(json1.path)
+  })
+
+  it('末尾ドット付きの旧 Twitter URL は x.com として保存し重複判定する (#585)', async () => {
+    mockJina()
+    const post = '/user/status/585'
+
+    const res1 = await clipUrl(`https://twitter.com.${post}?s=20`)
+    const json1 = (await res1.json()) as { ok: boolean; path: string }
+    expect(json1.ok).toBe(true)
+    const note = await (await env.VAULT.get(json1.path))?.text()
+    expect(note).toContain(`https://x.com${post}`)
+    expect(note).not.toContain('twitter.com')
+    expect(note).toContain('tags:\n  - "clipped"\n  - "x"\n---')
+
+    for (const host of ['mobile.twitter.com.', 'x.com']) {
+      const res = await clipUrl(`https://${host}${post}`)
+      const json = (await res.json()) as { duplicate: boolean; path: string }
+      expect(json.duplicate).toBe(true)
+      expect(json.path).toBe(json1.path)
+    }
   })
 
   it('saves successfully with ?refresh=1 even if duplicate', async () => {
