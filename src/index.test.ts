@@ -1643,6 +1643,24 @@ describe('hostTagsFor', () => {
     expect(hostTagsFor('https://example.com/a')).toEqual([])
   })
 
+  it.each(['例え.example', 'xn--r8jz45g.example'])(
+    'matches an internationalized domain configured as %s (#615)',
+    (host) => {
+      const env = { AUTO_TAGS_ALLOWLIST: `${host}:custom` } as Bindings
+      expect(hostTagsFor('https://例え.example/article', env)).toEqual([
+        'custom',
+      ])
+      expect(
+        hostTagsFor('https://sub.xn--r8jz45g.example./article', env),
+      ).toEqual(['custom'])
+    },
+  )
+
+  it('does not widen an allowlist host containing URL delimiters (#615)', () => {
+    const env = { AUTO_TAGS_ALLOWLIST: '例え.example/path:custom' } as Bindings
+    expect(hostTagsFor('https://例え.example/path', env)).toEqual([])
+  })
+
   it('applies AUTO_TAGS_ALLOWLIST env rules (host:tag,...)', () => {
     const env = {
       AUTO_TAGS_ALLOWLIST: 'example.com:demo,foo.test:bar',

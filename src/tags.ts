@@ -82,6 +82,18 @@ export function mergeTags(raw: string[]): string[] {
   return out
 }
 
+// 国際化ドメインを URL 側 (new URL().hostname) と同じ ASCII 表記に揃える (#615)。
+// ASCII のみの設定値は従来どおり小文字化だけにする。URL の区切り文字を含む値は、
+// 手前のホスト部分だけが残って照合範囲が広がるため変換しない。
+function toAsciiHost(host: string): string {
+  if (!/[^\p{ASCII}]/u.test(host) || /[/\\?#@%]/.test(host)) return host
+  try {
+    return new URL(`http://${host}`).hostname
+  } catch {
+    return host
+  }
+}
+
 // AUTO_TAGS_ALLOWLIST ('zenn.dev:zenn,github.com:github' 形式) をパースし、
 // 既定ルールにマージした [suffix, tag] 一覧を返す。
 // 同一 suffix+tag の重複は除去。不正なエントリ (コロン欠落等) は無視。
@@ -94,7 +106,7 @@ export function resolveHostTagRules(
   for (const entry of allowlist.split(',')) {
     const idx = entry.indexOf(':')
     if (idx <= 0) continue
-    const host = entry.slice(0, idx).trim().toLowerCase()
+    const host = toAsciiHost(entry.slice(0, idx).trim().toLowerCase())
     const tag = normalizeTag(entry.slice(idx + 1))
     if (!host || !tag) continue
     const key = `${host}\t${tag}`
