@@ -102,9 +102,28 @@ describe('bookmarklet の結果表示', () => {
   })
 
   it('重複応答は Already saved を表示する', async () => {
-    const t = await run(200, '{"ok":true,"duplicate":true,"path":"Inbox/x.md"}')
+    const t = await run(
+      200,
+      '{"ok":false,"duplicate":true,"path":"Inbox/x.md"}',
+    )
     expect(t[0].text).toBe('Already saved: Inbox/x.md')
     expect(t[0].background).toBe('#dc2626')
+  })
+
+  it.each([
+    [200, '{"ok":false,"duplicate":"false"}'],
+    [200, '{"ok":false,"duplicate":"true","path":"Inbox/x.md"}'],
+    [200, '{"ok":false,"duplicate":true}'],
+    [200, '{"ok":false,"duplicate":true,"path":""}'],
+    [200, '{"ok":false,"duplicate":true,"path":1}'],
+    [200, '{"duplicate":true,"path":"Inbox/x.md"}'],
+    [200, '{"ok":true,"duplicate":true,"path":"Inbox/x.md"}'],
+    [502, '{"ok":false,"duplicate":true,"path":"Inbox/x.md"}'],
+  ])('異常な重複応答 (%i %s) はエラー表示にする', async (status, body) => {
+    const t = await run(status, body)
+    expect(t).toEqual([
+      { text: `Error ${status}: ${body}`, background: '#dc2626' },
+    ])
   })
 
   it('HTTP 200 でも ok:false なら成功表示にしない', async () => {
