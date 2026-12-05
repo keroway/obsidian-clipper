@@ -186,7 +186,8 @@ JSON ではなく **multipart/form-data** で送る別のショートカット
    | `embed`  | テキスト | `1` (画像を埋め込んだノートも `Inbox/` に生成したい場合。`title`/`note`/`tags` を指定しても同様) |
 
 画像のみ保存したい場合は `embed`/`title`/`note`/`tags` のパート自体を追加しない
-(空文字列でも「指定あり」として扱われ、ノートが生成される)。
+(`embed` は値が `1` のときだけ有効。`title`/`note`/`tags` は空文字列でも
+「指定あり」として扱われ、ノートが生成される)。
 
 対応形式は PNG/JPEG/GIF/WEBP のみ (`415` で拒否される形式あり)。上限は
 `MAX_IMAGE_BYTES` (既定 10 MiB、超過は `413`)。画像は `Attachments/` に保存され、
