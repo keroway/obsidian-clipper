@@ -196,7 +196,8 @@ async function fetchMarkdown(
   jinaKey?: string,
   timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<string> {
-  const headers: Record<string, string> = {}
+  // 本番 (src/fetch-article.ts) と同じ本文形式を指定する (#611)
+  const headers: Record<string, string> = { Accept: 'text/plain' }
   if (jinaKey) headers.Authorization = `Bearer ${jinaKey}`
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
