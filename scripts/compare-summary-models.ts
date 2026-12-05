@@ -141,10 +141,12 @@ function parseArgs(argv: string[]): {
 
 // 同じ記事を複数サンプルとして数えないよう、最初の出現順で一意化する (#532)。
 // 同一判定は URL の直列化結果で行う (buildReport は未直列化の入力も受けるため)。
+// フラグメントは Jina への HTTP リクエストで送られないため、判定キーから除く (#616)。
 function uniqueUrls(urls: string[]): string[] {
   const seen = new Map<string, string>()
   for (const u of urls) {
-    const key = parseHttpUrl(u) ?? u
+    // 直列化結果の `#` はフラグメントの開始だけに現れる
+    const key = parseHttpUrl(u)?.split('#')[0] ?? u
     if (!seen.has(key)) seen.set(key, u)
   }
   return [...seen.values()]

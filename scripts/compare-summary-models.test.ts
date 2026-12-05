@@ -47,6 +47,36 @@ describe('比較対象 URL の一意化 (#532)', () => {
     ).toEqual(['https://example.com/b', 'https://example.com'])
   })
 
+  it('アンカーだけが異なる URL は 1 件にする (#616)', async () => {
+    const base = 'https://example.invalid/article'
+    const urls = ['one', 'two', 'three', 'four', 'five'].map(
+      (a) => `${base}#${a}`,
+    )
+    expect(uniqueUrls([...urls, base, `${base}#`])).toEqual([urls[0]])
+    const fetchStub = vi.fn(async () => '本文')
+    const report = await buildReport(urls, ['@cf/x'], {
+      fetchMarkdown: fetchStub,
+      runModel: async (model) => ({
+        model,
+        summary: '要約',
+        latencyMs: 1,
+        foreign: [],
+      }),
+    })
+    expect(fetchStub).toHaveBeenCalledTimes(1)
+    expect(report).toContain('| `@cf/x` | 1/1 | 0 | 0 | 0 | 1 | 1ms | 0/1 |')
+  })
+
+  it('パスやクエリが異なる URL は別件のまま扱う (#616)', () => {
+    const urls = [
+      'https://example.invalid/a#x',
+      'https://example.invalid/b#x',
+      'https://example.invalid/a?q=1#x',
+      'https://example.invalid/a?q=%23x',
+    ]
+    expect(uniqueUrls(urls)).toEqual(urls)
+  })
+
   it('重複入力で取得・実行・有効評価件数が増えない', async () => {
     const url = 'https://example.com/article'
     const fetchStub = vi.fn(async () => '本文')
