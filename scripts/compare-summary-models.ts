@@ -485,7 +485,9 @@ async function buildReport(
       fetchFailures++
       out.push(`## ${url}`)
       out.push('')
-      out.push(`> ⚠ 本文取得失敗: ${(e as Error).message}`)
+      // 複数行の診断も空行を含めて単一の引用に収める (#596)
+      const message = (e as Error).message.replace(/\r\n|\r|\n/g, '\n> ')
+      out.push(`> ⚠ 本文取得失敗: ${message}`)
       out.push('')
       continue
     }
