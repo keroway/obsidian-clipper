@@ -335,6 +335,10 @@ async function handleUrlClip(c: AppContext, payload: UrlClipBody) {
 
   // Anthropic 失敗→workers-ai フォールバックが成功しても無音にしない (#442)。
   // 理由は describeLlmError の分類文字列のみ (応答本文は載せない)。
+  // onFallback は縮退先の結果が出る前に呼ばれるので理由を保持し、成功した時点で
+  // フラグと通知を出す (#621, ADR 0012)。
+  let summaryFallbackReason: string | undefined
+  let tagsFallbackReason: string | undefined
   const notifyFallback = (label: string, reason: string) => {
     if (!c.env.NOTIFY_WEBHOOK_URL) return
     c.executionCtx.waitUntil(
@@ -348,44 +352,58 @@ async function handleUrlClip(c: AppContext, payload: UrlClipBody) {
   const [summary, llmTags] = await Promise.all([
     wantSummary
       ? summarizeWithProvider(c.env, articleMd, articleTitle, (reason) => {
-          details.summaryFallback = true
-          notifyFallback('要約', reason)
-        }).catch((e) => {
-          console.warn('summarize failed', describeLlmError(e))
-          details.summaryFailed = true
-          if (c.env.NOTIFY_WEBHOOK_URL) {
-            c.executionCtx.waitUntil(
-              notifyWebhook(
-                c.env.NOTIFY_WEBHOOK_URL,
-                `[obsidian-clipper] 要約失敗: ${hostname(url)} (${describeLlmError(e)})`,
-              ),
-            )
-          }
-          return ''
+          summaryFallbackReason = reason
         })
+          .then((result) => {
+            if (summaryFallbackReason !== undefined) {
+              details.summaryFallback = true
+              notifyFallback('要約', summaryFallbackReason)
+            }
+            return result
+          })
+          .catch((e) => {
+            console.warn('summarize failed', describeLlmError(e))
+            details.summaryFailed = true
+            if (c.env.NOTIFY_WEBHOOK_URL) {
+              c.executionCtx.waitUntil(
+                notifyWebhook(
+                  c.env.NOTIFY_WEBHOOK_URL,
+                  `[obsidian-clipper] 要約失敗: ${hostname(url)} (${describeLlmError(e)})`,
+                ),
+              )
+            }
+            return ''
+          })
       : Promise.resolve(''),
     wantTags
       ? generateTags(c.env, articleMd, articleTitle, (reason) => {
-          details.tagsFallback = true
-          notifyFallback('タグ生成', reason)
-        }).catch((e) => {
-          console.warn('auto-tag failed', describeLlmError(e))
-          details.tagsFailed = true
-          // 要約・本文取得と同じく webhook へも通知する。ここだけ
-          // console.warn 止まりだと、LLM 障害でタグが付かなくなっても
-          // Cloudflare のログを能動的に見ない限り気づけない（#70）。
-          // ADR 0006 の「失敗を無音にしない」意図が、後発の ADR 0008 で
-          // 追加されたタグ生成パスに反映されていなかった。
-          if (c.env.NOTIFY_WEBHOOK_URL) {
-            c.executionCtx.waitUntil(
-              notifyWebhook(
-                c.env.NOTIFY_WEBHOOK_URL,
-                `[obsidian-clipper] タグ生成失敗: ${hostname(url)} (${describeLlmError(e)})`,
-              ),
-            )
-          }
-          return [] as string[]
+          tagsFallbackReason = reason
         })
+          .then((result) => {
+            if (tagsFallbackReason !== undefined) {
+              details.tagsFallback = true
+              notifyFallback('タグ生成', tagsFallbackReason)
+            }
+            return result
+          })
+          .catch((e) => {
+            console.warn('auto-tag failed', describeLlmError(e))
+            details.tagsFailed = true
+            // 要約・本文取得と同じく webhook へも通知する。ここだけ
+            // console.warn 止まりだと、LLM 障害でタグが付かなくなっても
+            // Cloudflare のログを能動的に見ない限り気づけない（#70）。
+            // ADR 0006 の「失敗を無音にしない」意図が、後発の ADR 0008 で
+            // 追加されたタグ生成パスに反映されていなかった。
+            if (c.env.NOTIFY_WEBHOOK_URL) {
+              c.executionCtx.waitUntil(
+                notifyWebhook(
+                  c.env.NOTIFY_WEBHOOK_URL,
+                  `[obsidian-clipper] タグ生成失敗: ${hostname(url)} (${describeLlmError(e)})`,
+                ),
+              )
+            }
+            return [] as string[]
+          })
       : Promise.resolve([] as string[]),
   ])
 

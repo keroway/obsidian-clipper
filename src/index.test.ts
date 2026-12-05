@@ -5141,6 +5141,93 @@ describe('POST /clip - auto tagging', () => {
     }
   })
 
+  /// #621: 縮退フラグと縮退通知は workers-ai への縮退が成功した場合だけ出す。
+  /// 両プロバイダが失敗した場合は失敗フラグと失敗通知だけになる。
+  it.each([
+    { name: 'succeeds', aiResponse: 'example', ok: true },
+    { name: 'fails', aiResponse: '', ok: false },
+  ])(
+    'marks summary/tags fallback only when workers-ai $name (#621)',
+    async ({ name, aiResponse, ok }) => {
+      const testEnv = env as typeof env & {
+        NOTIFY_WEBHOOK_URL?: string
+        ENABLE_SUMMARY?: string
+        ENABLE_AUTO_TAGS?: string
+        SUMMARY_PROVIDER?: string
+        ANTHROPIC_API_KEY?: string
+      }
+      const saved = {
+        notify: testEnv.NOTIFY_WEBHOOK_URL,
+        summary: testEnv.ENABLE_SUMMARY,
+        tags: testEnv.ENABLE_AUTO_TAGS,
+        provider: testEnv.SUMMARY_PROVIDER,
+        key: testEnv.ANTHROPIC_API_KEY,
+        ai: testEnv.AI,
+      }
+      testEnv.AI = {
+        run: async () => ({ response: aiResponse }),
+      } as unknown as typeof testEnv.AI
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+      const notified: string[] = []
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        const u = input.toString()
+        if (u.startsWith('https://r.jina.ai/')) {
+          return new Response(
+            `Title: T\n\n${'article body text '.repeat(20)}`,
+            { status: 200 },
+          )
+        }
+        if (u.startsWith('https://webhook.test/')) {
+          notified.push(String((init as RequestInit | undefined)?.body ?? ''))
+          return new Response('ok', { status: 200 })
+        }
+        return new Response('upstream error', { status: 503 })
+      })
+
+      testEnv.NOTIFY_WEBHOOK_URL = 'https://webhook.test/notify'
+      testEnv.ENABLE_SUMMARY = 'true'
+      testEnv.ENABLE_AUTO_TAGS = 'true'
+      testEnv.SUMMARY_PROVIDER = 'anthropic'
+      testEnv.ANTHROPIC_API_KEY = 'test-key'
+      try {
+        const res = await SELF.fetch('http://example.com/clip', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${env.SHARED_SECRET}`,
+          },
+          body: JSON.stringify({
+            url: `https://unknown-host-xyz.example/a/fallback-621-${name}`,
+          }),
+        })
+        expect(res.status).toBe(200)
+        const event = logSpy.mock.calls
+          .map((call) => call[0] as Record<string, unknown>)
+          .find((e) => e?.event === 'clip')
+        expect(event?.summaryFallback).toBe(ok ? true : undefined)
+        expect(event?.tagsFallback).toBe(ok ? true : undefined)
+        expect(event?.summaryFailed).toBe(ok ? undefined : true)
+        expect(event?.tagsFailed).toBe(ok ? undefined : true)
+        const count = (s: string) =>
+          notified.filter((b) => b.includes(s)).length
+        expect(count('プロバイダ縮退')).toBe(ok ? 2 : 0)
+        expect(count('要約失敗')).toBe(ok ? 0 : 1)
+        expect(count('タグ生成失敗')).toBe(ok ? 0 : 1)
+      } finally {
+        testEnv.NOTIFY_WEBHOOK_URL = saved.notify
+        testEnv.ENABLE_SUMMARY = saved.summary
+        testEnv.ENABLE_AUTO_TAGS = saved.tags
+        testEnv.SUMMARY_PROVIDER = saved.provider
+        testEnv.ANTHROPIC_API_KEY = saved.key
+        testEnv.AI = saved.ai
+        warnSpy.mockRestore()
+        logSpy.mockRestore()
+      }
+    },
+  )
+
   /// #367: LLM 例外の生 message (本文・URL クエリ・認証値を含みうる) を
   /// 警告ログと Webhook に転記しない。Workers AI reject と Anthropic fetch 例外の両経路。
   it('does not leak raw LLM exception messages to logs or webhook', async () => {
