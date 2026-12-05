@@ -396,7 +396,7 @@ JSON リクエストボディ全体の上限は `36 × MAX_TEXT_CLIP_BYTES + 64 
 | `401` | `{ ok: false, error: 'Unauthorized' }` |
 | `413` | `{ ok: false, error: 'image too large' \| 'text clip too large' \| 'title too large' \| 'note too large' \| 'selection too large' \| 'url too large' \| 'tags too large' \| 'too many tags' \| 'request body too large' }` |
 | `415` | `{ ok: false, error: 'unsupported image type' }` |
-| `500` | `{ ok: false, error: <unhandled error message> }` |
+| `500` | `{ ok: false, error: "internal error" }` (固定メッセージ。未処理例外の本文は返しません) |
 
 Jina Reader や要約の失敗は、URL クリップにおいてもエラーステータスにしません。Worker は失敗内容をノートまたはログに残し、クリップを保存します。
 
