@@ -2505,6 +2505,9 @@ describe('fetchArticle', () => {
   // #554: Retry-After は秒数と HTTP 日付の両方を受ける (RFC 9110 10.2.3)
   it.each([
     ['秒数', '5', 5000],
+    ['上限超過の秒数', '100', 10_000],
+    // #612: Number() が Infinity になる桁数でも上限に丸める
+    ['数値範囲外の秒数', '9'.repeat(309), 10_000],
     ['IMF-fixdate', 'Sat, 05 Dec 2026 00:00:05 GMT', 5000],
     ['rfc850', 'Saturday, 05-Dec-26 00:00:05 GMT', 5000],
     ['asctime', 'Sat Dec  5 00:00:05 2026', 5000],
