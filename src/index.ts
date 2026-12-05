@@ -219,6 +219,14 @@ app.onError((err, c) => {
   // パースに失敗して「原因不明の失敗」になる。500 だけが JSON という
   // 非対称も紛らわしい。全経路を JSON に揃える。
   if (err instanceof HTTPException) {
+    // bearerAuth の HTTPException は message が空で、理由と WWW-Authenticate は
+    // err.res 側にある (#623)。ヘッダーを引き継ぎ、error は固定文言にする。
+    const challenge = err.res?.headers.get('WWW-Authenticate')
+    if (challenge) {
+      c.header('WWW-Authenticate', challenge)
+      const error = err.status === 400 ? 'Bad Request' : 'Unauthorized'
+      return c.json({ ok: false, error }, err.status)
+    }
     return c.json({ ok: false, error: err.message }, err.status)
   }
   // 未処理例外の message / stack には URL・Vault パス・プロバイダ応答の自由文が
