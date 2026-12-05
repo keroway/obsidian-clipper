@@ -162,7 +162,10 @@ describe('parseArgs (#480)', () => {
 // fetchMarkdown / runModel を通信モックで差し替え、実ネットワークには一切触れない。
 
 // 本文読み取りが signal の abort まで完了しない応答 (#287)。実 fetch と同様に abort で本文ストリームが失敗する。
-function hangingBodyResponse(signal: AbortSignal | null | undefined): Response {
+function hangingBodyResponse(
+  signal: AbortSignal | null | undefined,
+  status = 200,
+): Response {
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
       signal?.addEventListener('abort', () =>
@@ -170,7 +173,7 @@ function hangingBodyResponse(signal: AbortSignal | null | undefined): Response {
       )
     },
   })
-  return new Response(body, { status: 200 })
+  return new Response(body, { status })
 }
 
 function jsonResponse(data: unknown, status = 200): Response {
@@ -370,6 +373,21 @@ describe('通信タイムアウト (#287)', () => {
     try {
       const r = await runModel('acc', 'tok', 'model', 'body', undefined, 20)
       expect(r.error).toBe('timeout after 20ms')
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
+  it('runModel: 非2xx の本文読み取りが期限を超えてもステータスを残す (#571)', async () => {
+    const original = globalThis.fetch
+    globalThis.fetch = ((_: unknown, init?: RequestInit) =>
+      Promise.resolve(
+        hangingBodyResponse(init?.signal, 503),
+      )) as unknown as typeof fetch
+    try {
+      const r = await runModel('acc', 'tok', 'model', 'body', undefined, 20)
+      expect(r.error).toBe('http 503: timeout after 20ms')
+      expect(classifyResult(r)).toBe('error')
     } finally {
       globalThis.fetch = original
     }
