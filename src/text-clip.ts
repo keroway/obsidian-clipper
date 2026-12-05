@@ -3,7 +3,7 @@
 
 import { HTTPException } from 'hono/http-exception'
 import type { Bindings } from './bindings'
-import { selectBodyText, type TextClipBody } from './clip-input'
+import { hasBodyText, selectBodyText, type TextClipBody } from './clip-input'
 import { makeSlug, renderNote } from './note'
 import { mergeTags } from './tags'
 import { jstIso, jstStamp } from './time'
@@ -104,7 +104,9 @@ export async function saveTextClip(
     const line = rawLine?.trim()
     // ATX 見出しの前に置けるのは半角スペース3個まで。4個以上やタブはコード行なので
     // 記号を保持する (CommonMark 4.2, #567)。先頭の BOM はインデントに数えない。
-    const isHeading = /^﻿? {0,3}#{1,6}[ \t]/.test(rawLine ?? '')
+    // text はプレーンテキストなので、markdown を採用したときだけ見出しとみなす (#591)。
+    const isHeading =
+      hasBodyText(payload.markdown) && /^﻿? {0,3}#{1,6}[ \t]/.test(rawLine ?? '')
     // 区切りは半角スペースかタブだけ。NBSP などが続く行は通常の段落 (#573)。
     const opening = line?.match(/^#{1,6}[ \t]+/)
     if (!rawLine || !line || !isHeading || !opening) return line
