@@ -5524,6 +5524,33 @@ describe('POST /clip - text/markdown clip', () => {
     }
   })
 
+  it('Markdown の空の ATX 見出しは読み飛ばして次の行をタイトルにする (#603)', async () => {
+    for (const line of ['#', '# ###', '## ', '   ###### #\t', '﻿#']) {
+      const res = await postJson({ markdown: `${line}\n購入リスト` })
+      expect(res.status).toBe(200)
+      const json = (await res.json()) as { path: string }
+      expect(json.path).toContain('購入リスト')
+
+      const stored = await env.VAULT.get(json.path)
+      // biome-ignore lint/style/noNonNullAssertion: assertion above guarantees non-null
+      const content = await stored!.text()
+      expect(content).toContain('source_title: "購入リスト"\n')
+      expect(content).toMatch(/^# 購入リスト$/m)
+      expect(content).toContain(`${line.trim()}`)
+    }
+  })
+
+  it('text の記号だけの先頭行は読み飛ばさない (#603)', async () => {
+    const res = await postJson({ text: '# ###\n購入リスト' })
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { path: string }
+
+    const stored = await env.VAULT.get(json.path)
+    // biome-ignore lint/style/noNonNullAssertion: assertion above guarantees non-null
+    const content = await stored!.text()
+    expect(content).toContain('source_title: "# ###"\n')
+  })
+
   it('明示 title の閉じ記号は保持する (#564)', async () => {
     const res = await postJson({ markdown: '本文', title: '## 見出し ##' })
     expect(res.status).toBe(200)

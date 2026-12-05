@@ -100,13 +100,17 @@ export async function saveTextClip(
   // ATX 見出しのときだけ、開き記号と空白で区切られた閉じ記号を除く (#564)。
   // 後読みで `#` 列の開始位置を限定し、長い行でも線形時間に保つ。
   const firstLineOf = (s: string | undefined): string | undefined => {
-    const rawLine = s?.split(/\r\n|\r|\n/).find((l) => l.trim().length > 0)
+    // 中身の無い ATX 見出し (`#`, `# ###`) はタイトルにせず次の行を使う (#603)。
+    const isMarkdown = hasBodyText(payload.markdown)
+    const emptyHeading = /^﻿? {0,3}#{1,6}(?:[ \t]+#+)?[ \t]*$/
+    const rawLine = s
+      ?.split(/\r\n|\r|\n/)
+      .find((l) => l.trim().length > 0 && !(isMarkdown && emptyHeading.test(l)))
     const line = rawLine?.trim()
     // ATX 見出しの前に置けるのは半角スペース3個まで。4個以上やタブはコード行なので
     // 記号を保持する (CommonMark 4.2, #567)。先頭の BOM はインデントに数えない。
     // text はプレーンテキストなので、markdown を採用したときだけ見出しとみなす (#591)。
-    const isHeading =
-      hasBodyText(payload.markdown) && /^﻿? {0,3}#{1,6}[ \t]/.test(rawLine ?? '')
+    const isHeading = isMarkdown && /^﻿? {0,3}#{1,6}[ \t]/.test(rawLine ?? '')
     // 区切りは半角スペースかタブだけ。NBSP などが続く行は通常の段落 (#573)。
     const opening = line?.match(/^#{1,6}[ \t]+/)
     if (!rawLine || !line || !isHeading || !opening) return line
