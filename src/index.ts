@@ -66,6 +66,7 @@ import {
 import {
   assertFieldWithinLimit,
   assertTagsWithinLimit,
+  MAX_TAGS_COUNT,
   resolveMaxTextClipBytes,
   saveTextClip,
 } from './text-clip'
@@ -166,6 +167,12 @@ app.post('/clip', async (c) => {
       message: 'url, or markdown/text is required',
     })
   }
+  c.set('clipDetails', { kind: classified.kind })
+  // 件数上限は非文字列タグを除く前の入力配列で判定する (#595)。
+  const rawTags = (payload as { tags?: unknown }).tags
+  if (Array.isArray(rawTags) && rawTags.length > MAX_TAGS_COUNT) {
+    throw new HTTPException(413, { message: 'too many tags' })
+  }
   if (classified.droppedTags) {
     // 正規化して処理は続けるが、黙って捨てると送信側は気づけない (#75)。
     // 以前は文字列の tags が 1 文字ずつのタグとして frontmatter に書かれており、
@@ -198,7 +205,6 @@ app.post('/clip', async (c) => {
       )
     }
   }
-  c.set('clipDetails', { kind: classified.kind })
   return classified.kind === 'url'
     ? await handleUrlClip(c, classified.body)
     : await handleTextClip(c, classified.body)
