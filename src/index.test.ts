@@ -5398,6 +5398,25 @@ describe('POST /clip - text/markdown clip', () => {
     }
   })
 
+  it('ATX 見出しの区切りは半角スペースかタブだけで、NBSP の通常行は記号を保持する (#573)', async () => {
+    const cases = [
+      { line: '# Release notes', title: '# Release notes' },
+      { line: '##　議事録', title: '##　議事録' },
+      { line: '# Release notes', title: 'Release notes' },
+      { line: '#\tRelease notes', title: 'Release notes' },
+    ]
+    for (const { line, title } of cases) {
+      const res = await postJson({ markdown: `${line}\n本文` })
+      expect(res.status).toBe(200)
+      const json = (await res.json()) as { path: string }
+
+      const stored = await env.VAULT.get(json.path)
+      // biome-ignore lint/style/noNonNullAssertion: assertion above guarantees non-null
+      const content = await stored!.text()
+      expect(content).toContain(`source_title: "${title}"\n`)
+    }
+  })
+
   it('明示 title の閉じ記号は保持する (#564)', async () => {
     const res = await postJson({ markdown: '本文', title: '## 見出し ##' })
     expect(res.status).toBe(200)
