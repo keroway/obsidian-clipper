@@ -368,7 +368,10 @@ function deriveHeading(md: string): string | undefined {
     }
     fence = line.match(/^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/)?.[1]
     if (fence) continue
-    const heading = line.match(/^#[ \t]+(?![ \t]*#+[ \t]*$)(.*\S.*)$/)?.[1]
+    // 見出しの字下げは半角スペース3個まで。4個はコードブロック (CommonMark 4.2, #592)
+    const heading = line.match(
+      /^ {0,3}#[ \t]+(?![ \t]*#+[ \t]*$)(.*\S.*)$/,
+    )?.[1]
     if (heading) return heading.trim()
   }
   return undefined

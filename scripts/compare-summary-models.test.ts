@@ -854,6 +854,25 @@ describe('buildReport', () => {
     },
   )
 
+  it.each([
+    ['Intro\n\n # Article title', 'Article title'],
+    ['Intro\n\n  # Article title', 'Article title'],
+    ['Intro\n\n   # Article title', 'Article title'],
+    ['Intro\n\n    # Indented code', 'https://example.com/a'],
+    ['Intro\n\n\t# Indented code', 'https://example.com/a'],
+    ['```\n   # comment\n```\nBody', 'https://example.com/a'],
+  ])(
+    '見出しの字下げは半角スペース3個まで受理する: %j (#592)',
+    async (body, heading) => {
+      const report = await buildReport(['https://example.com/a'], ['model-a'], {
+        fetchMarkdown: async () => `Title:\nMarkdown Content:\n${body}`,
+        runModel: async (model) => okResult(model, '要約'),
+      })
+
+      expect(report).toContain(`\n## ${heading}\n`)
+    },
+  )
+
   it('全件本文取得失敗のとき、モデル実行0回・比較不成立を集計に反映する', async () => {
     const report = await buildReport(
       ['https://a.example', 'https://b.example'],
