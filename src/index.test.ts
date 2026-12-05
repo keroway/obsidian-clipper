@@ -4194,6 +4194,26 @@ describe('POST /clip - duplicate detection', () => {
     expect(json2.path).toBe(json1.path)
   })
 
+  it('末尾ドット付きの旧 Twitter URL は x.com として保存し重複判定する (#585)', async () => {
+    mockJina()
+    const post = '/user/status/585'
+
+    const res1 = await clipUrl(`https://twitter.com.${post}?s=20`)
+    const json1 = (await res1.json()) as { ok: boolean; path: string }
+    expect(json1.ok).toBe(true)
+    const note = await (await env.VAULT.get(json1.path))?.text()
+    expect(note).toContain(`https://x.com${post}`)
+    expect(note).not.toContain('twitter.com')
+    expect(note).toContain('tags:\n  - "clipped"\n  - "x"\n---')
+
+    for (const host of ['mobile.twitter.com.', 'x.com']) {
+      const res = await clipUrl(`https://${host}${post}`)
+      const json = (await res.json()) as { duplicate: boolean; path: string }
+      expect(json.duplicate).toBe(true)
+      expect(json.path).toBe(json1.path)
+    }
+  })
+
   it('saves successfully with ?refresh=1 even if duplicate', async () => {
     mockJina()
     const url = 'https://example.com/dedup-refresh-unique-1'
