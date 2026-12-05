@@ -110,6 +110,7 @@ export async function saveTextClip(
     if (!line || !isHeading || !opening) return line
     return line
       .slice(opening[0].length)
+      .trimStart()
       .replace(/(?<![^ \t])#+$/, '')
       .trimEnd()
   }

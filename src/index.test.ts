@@ -5404,6 +5404,7 @@ describe('POST /clip - text/markdown clip', () => {
       { line: '##　議事録', title: '##　議事録' },
       { line: '# Release notes', title: 'Release notes' },
       { line: '#\tRelease notes', title: 'Release notes' },
+      { line: '#  Release notes', title: 'Release notes' },
     ]
     for (const { line, title } of cases) {
       const res = await postJson({ markdown: `${line}\n本文` })
