@@ -5699,6 +5699,43 @@ describe('POST /clip - text/markdown clip', () => {
     expect(json.error).toContain('too many tags')
   })
 
+  /// 非文字列要素を除いた後で数えると、101件の入力が上限を通過した（#595）。
+  it.each([
+    ['text', { text: 'ok' }],
+    ['url', { url: 'https://example.com/tags-595' }],
+  ])('非文字列を含む tags も入力件数で判定する: %s (#595)', async (_, base) => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => new Response('body'))
+    const putSpy = vi.spyOn(env.VAULT, 'put')
+    const tagsOf = (count: number) => [
+      ...new Array(count - 1).fill('valid'),
+      null,
+    ]
+    try {
+      const over = await postJson({
+        ...base,
+        tags: tagsOf(MAX_TAGS_COUNT + 1),
+      })
+      expect(over.status).toBe(413)
+      const json = (await over.json()) as { error: string }
+      expect(json.error).toBe('too many tags')
+      expect(putSpy).not.toHaveBeenCalled()
+      expect(fetchSpy).not.toHaveBeenCalled()
+
+      const atLimit = await postJson({
+        ...base,
+        tags: tagsOf(MAX_TAGS_COUNT),
+      })
+      expect(atLimit.status).toBe(200)
+    } finally {
+      putSpy.mockRestore()
+      fetchSpy.mockRestore()
+      warnSpy.mockRestore()
+    }
+  })
+
   /// 保存されない未使用フィールドでも解析前の総サイズ上限で弾く（#237）。
   it('巨大な未使用フィールドを含む JSON を解析前に 413 で拒否する', async () => {
     const testEnv = env as typeof env & { MAX_TEXT_CLIP_BYTES?: string }
