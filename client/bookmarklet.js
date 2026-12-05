@@ -73,8 +73,15 @@
       }),
     )
     .then(({ ok, status, body, j }) => {
-      if (j && j.duplicate) {
-        toast('Already saved: ' + (j.path || ''), false)
+      if (
+        ok &&
+        j &&
+        j.ok === false &&
+        j.duplicate === true &&
+        typeof j.path === 'string' &&
+        j.path
+      ) {
+        toast('Already saved: ' + j.path, false)
         return
       }
       if (ok && j && j.ok === true && typeof j.path === 'string' && j.path) {
