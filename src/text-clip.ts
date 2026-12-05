@@ -100,12 +100,13 @@ export async function saveTextClip(
   // ATX 見出しのときだけ、開き記号と空白で区切られた閉じ記号を除く (#564)。
   // 後読みで `#` 列の開始位置を限定し、長い行でも線形時間に保つ。
   const firstLineOf = (s: string | undefined): string | undefined => {
-    const line = s
-      ?.split(/\r\n|\r|\n/)
-      .find((l) => l.trim().length > 0)
-      ?.trim()
+    const rawLine = s?.split(/\r\n|\r|\n/).find((l) => l.trim().length > 0)
+    const line = rawLine?.trim()
+    // ATX 見出しの前に置けるのは半角スペース3個まで。4個以上やタブはコード行なので
+    // 記号を保持する (CommonMark 4.2, #567)。先頭の BOM はインデントに数えない。
+    const isHeading = /^﻿? {0,3}#{1,6}\s/.test(rawLine ?? '')
     const opening = line?.match(/^#{1,6}\s+/)
-    if (!line || !opening) return line
+    if (!line || !isHeading || !opening) return line
     return line
       .slice(opening[0].length)
       .replace(/(?<![^ \t])#+$/, '')
