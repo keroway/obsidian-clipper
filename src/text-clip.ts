@@ -107,11 +107,14 @@ export async function saveTextClip(
     const isHeading = /^﻿? {0,3}#{1,6}[ \t]/.test(rawLine ?? '')
     // 区切りは半角スペースかタブだけ。NBSP などが続く行は通常の段落 (#573)。
     const opening = line?.match(/^#{1,6}[ \t]+/)
-    if (!line || !isHeading || !opening) return line
-    return line
+    if (!rawLine || !line || !isHeading || !opening) return line
+    // 閉じ記号の後ろに置けるのは半角スペースとタブだけなので、行末の空白を
+    // 残した状態で判定する。NBSP などが続くハッシュ列は見出し本文 (#577)。
+    return rawLine
+      .trimStart()
       .slice(opening[0].length)
       .trimStart()
-      .replace(/(?<![^ \t])#+$/, '')
+      .replace(/(?<![^ \t])#+(?=[ \t]*$)/, '')
       .trimEnd()
   }
   const title =
