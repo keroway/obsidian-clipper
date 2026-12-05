@@ -70,7 +70,9 @@ export function normalizeUrl(input: string): string {
     throw new HTTPException(400, { message: 'invalid url' })
   }
   // X (旧 Twitter) ドメイン揺れの正規化
-  if (u.hostname === 'mobile.twitter.com' || u.hostname === 'twitter.com') {
+  // FQDN 表記の末尾ドットがあっても同じホストとして扱う (#585)
+  const host = u.hostname.replace(/\.$/, '')
+  if (host === 'mobile.twitter.com' || host === 'twitter.com') {
     u.hostname = 'x.com'
   }
   const hostScoped = new Set(

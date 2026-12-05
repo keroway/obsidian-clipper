@@ -192,6 +192,17 @@ describe('normalizeUrl', () => {
     expect(normalizeUrl(input)).toBe('https://x.com/user/status/999')
   })
 
+  it('末尾ドット付きの旧 Twitter ホストも x.com に揃える（#585）', () => {
+    for (const host of ['twitter.com.', 'mobile.twitter.com.']) {
+      expect(normalizeUrl(`https://${host}/user/status/123?s=20`)).toBe(
+        'https://x.com/user/status/123',
+      )
+    }
+    expect(normalizeUrl('https://nottwitter.com./a')).toBe(
+      'https://nottwitter.com./a',
+    )
+  })
+
   it('preserves non-tracking query params', () => {
     const input = 'https://example.com/search?q=cloudflare+workers&page=2'
     expect(normalizeUrl(input)).toBe(
