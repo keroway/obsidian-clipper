@@ -382,7 +382,7 @@ If the image is saved but the embed note PUT fails, the response is a partial su
 
 The image is saved as binary content under `ATTACHMENTS_FOLDER` (default `Attachments`). Duplicate detection is based on the SHA-1 hash of the image bytes, reusing the same index as URL clips; add `?refresh=1` to bypass it.
 
-If the same image bytes are re-posted and `embed`/`title`/`note`/`tags` is supplied, the image itself is not re-uploaded, but a new embed note is still created referencing the existing image (`{ ok: false, duplicate: true, path, embedded: true, notePath, tags }`). Without an embed intent, a duplicate returns just `{ ok: false, duplicate: true, path, embedded: false }`.
+If the same image bytes are re-posted and `embed` is `1` or any of `title`/`note`/`tags` is supplied, the image itself is not re-uploaded, but a new embed note is still created referencing the existing image (`{ ok: false, duplicate: true, path, embedded: true, notePath, tags }`). Without an embed intent, a duplicate returns just `{ ok: false, duplicate: true, path, embedded: false }`.
 
 #### Response
 

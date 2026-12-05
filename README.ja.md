@@ -385,7 +385,7 @@ JSON リクエストボディ全体の上限は `36 × MAX_TEXT_CLIP_BYTES + 64 
 重複検知は画像バイト列の SHA-1 ハッシュに基づき、URL クリップと同じインデックスを
 使い回します。`?refresh=1` を付けると無視できます。
 
-同じ画像バイト列が再送され、`embed`/`title`/`note`/`tags` のいずれかが指定された場合、画像自体は再アップロードされませんが、既存画像を参照する新しい埋め込みノートが作成されます (`{ ok: false, duplicate: true, path, embedded: true, notePath, tags }`)。埋め込み指定が無い場合の重複は `{ ok: false, duplicate: true, path, embedded: false }` のみを返します。
+同じ画像バイト列が再送され、`embed` に `1` が指定されるか、`title`/`note`/`tags` のいずれかが指定された場合、画像自体は再アップロードされませんが、既存画像を参照する新しい埋め込みノートが作成されます (`{ ok: false, duplicate: true, path, embedded: true, notePath, tags }`)。埋め込み指定が無い場合の重複は `{ ok: false, duplicate: true, path, embedded: false }` のみを返します。
 
 #### レスポンス
 
