@@ -5507,6 +5507,23 @@ describe('POST /clip - text/markdown clip', () => {
     }
   })
 
+  it('text の先頭の # は見出しとみなさず、自動タイトルに残す (#591)', async () => {
+    const line = '# 123 新規案件 #'
+    for (const body of [
+      { text: `${line}\n詳細` },
+      { markdown: ' ', text: `${line}\n詳細` },
+    ]) {
+      const res = await postJson(body)
+      expect(res.status).toBe(200)
+      const json = (await res.json()) as { path: string }
+
+      const stored = await env.VAULT.get(json.path)
+      // biome-ignore lint/style/noNonNullAssertion: assertion above guarantees non-null
+      const content = await stored!.text()
+      expect(content).toContain(`source_title: "${line}"\n`)
+    }
+  })
+
   it('明示 title の閉じ記号は保持する (#564)', async () => {
     const res = await postJson({ markdown: '本文', title: '## 見出し ##' })
     expect(res.status).toBe(200)
