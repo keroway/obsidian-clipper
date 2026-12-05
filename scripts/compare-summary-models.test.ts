@@ -835,6 +835,27 @@ describe('buildReport', () => {
   )
 
   it.each([
+    ['# Release # ', 'Release \\#'],
+    ['# Release ##　', 'Release \\##'],
+    ['# # ', '\\#'],
+    ['# Release # #', 'Release \\#'],
+    ['# Release #', 'Release'],
+    ['# Release ##  ', 'Release'],
+    ['# C#', 'C#'],
+    ['# Release \\#', 'Release \\#'],
+  ])(
+    '本文見出し由来の末尾の番号記号を閉じ記号と区別する: %j (#604)',
+    async (body, heading) => {
+      const report = await buildReport(['https://example.com/a'], ['model-a'], {
+        fetchMarkdown: async () => `Title:\nMarkdown Content:\n${body}\n本文`,
+        runModel: async (model) => okResult(model, '要約'),
+      })
+
+      expect(report).toContain(`\n## ${heading}\n`)
+    },
+  )
+
+  it.each([
     ['#\nOrdinary paragraph\n\n# Actual heading\nBody', 'Actual heading'],
     ['# \r\nOrdinary paragraph\r\n\r\n# Actual heading\r\n', 'Actual heading'],
     ['#  ##\nOrdinary paragraph\n# Actual heading', 'Actual heading'],

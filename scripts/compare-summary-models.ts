@@ -372,7 +372,9 @@ function deriveHeading(md: string): string | undefined {
     const heading = line.match(
       /^ {0,3}#[ \t]+(?![ \t]*#+[ \t]*$)(.*\S.*)$/,
     )?.[1]
-    if (heading) return heading.trim()
+    // 閉じ記号は半角スペース/タブだけが前後できる (CommonMark 4.2)。先に外してから trim し、
+    // NBSP などの手前にある本文の `#` は残して出力側でエスケープする (#604)
+    if (heading) return heading.replace(/[ \t]+#+[ \t]*$/, '').trim()
   }
   return undefined
 }
@@ -494,9 +496,12 @@ async function buildReport(
     // 本番 (src/fetch-article.ts) と同じ抽出 (メタデータ部限定, #512 / 空の Title 行, #280)
     const title = extractJinaTitle(md)
 
-    // 末尾の `#` 列は ATX 見出しの閉じ記号になるため先頭だけエスケープする (#600)
-    const escapedTitle = title?.replace(/(^|[ \t])(#+[ \t]*)$/, '$1\\$2')
-    out.push(`## ${escapedTitle ?? deriveHeading(md) ?? url}`)
+    // 末尾の `#` 列は ATX 見出しの閉じ記号になるため先頭だけエスケープする (#600, #604)
+    const heading = (title ?? deriveHeading(md))?.replace(
+      /(^|[ \t])(#+[ \t]*)$/,
+      '$1\\$2',
+    )
+    out.push(`## ${heading ?? url}`)
     out.push('')
     out.push(`<${url}>`)
     out.push('')
