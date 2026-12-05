@@ -232,8 +232,9 @@ function retryDelayMs(res: Response | null, attempt: number): number {
   if (ra) {
     // delay-seconds は 1*DIGIT のみ (RFC 9110 10.2.3)。Number() は
     // '1e1' / '0x0' / '1.5' も受けるため、形式を確認してから変換する (#563)
+    // 巨大な桁数は Number() が Infinity になるので、秒のまま上限に丸める (#612)
     const ms = /^\d+$/.test(ra)
-      ? Number(ra) * 1000
+      ? Math.min(Number(ra), 10) * 1000
       : Math.max(parseHttpDate(ra) - Date.now(), 0)
     if (Number.isFinite(ms)) return Math.min(ms, 10_000)
   }
