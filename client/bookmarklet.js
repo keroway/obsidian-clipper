@@ -84,7 +84,14 @@
         toast('Already saved: ' + j.path, false)
         return
       }
-      if (ok && j && j.ok === true && typeof j.path === 'string' && j.path) {
+      if (
+        ok &&
+        j &&
+        j.ok === true &&
+        !j.duplicate &&
+        typeof j.path === 'string' &&
+        j.path
+      ) {
         const failed = []
         if (j.fetchFailed) failed.push('本文取得')
         if (j.summaryFailed) failed.push('要約')

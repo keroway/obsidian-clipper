@@ -117,6 +117,7 @@ describe('bookmarklet の結果表示', () => {
     [200, '{"ok":false,"duplicate":true,"path":""}'],
     [200, '{"ok":false,"duplicate":true,"path":1}'],
     [200, '{"duplicate":true,"path":"Inbox/x.md"}'],
+    [200, '{"ok":true,"duplicate":true,"path":"Inbox/x.md"}'],
     [502, '{"ok":false,"duplicate":true,"path":"Inbox/x.md"}'],
   ])('異常な重複応答 (%i %s) はエラー表示にする', async (status, body) => {
     const t = await run(status, body)
