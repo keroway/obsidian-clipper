@@ -116,12 +116,13 @@ export async function saveTextClip(
     if (!rawLine || !line || !isHeading || !opening) return line
     // 閉じ記号の後ろに置けるのは半角スペースとタブだけなので、行末の空白を
     // 残した状態で判定する。NBSP などが続くハッシュ列は見出し本文 (#577)。
+    // 開き記号の直後に残る NBSP などは見出し本文なので、閉じ記号の判定を
+    // 終えてから空白を整える (#609)。
     return rawLine
       .trimStart()
       .slice(opening[0].length)
-      .trimStart()
       .replace(/(?<![^ \t])#+(?=[ \t]*$)/, '')
-      .trimEnd()
+      .trim()
   }
   const title =
     payload.title?.trim() ||

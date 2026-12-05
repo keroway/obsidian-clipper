@@ -5540,6 +5540,21 @@ describe('POST /clip - text/markdown clip', () => {
     }
   })
 
+  it('NBSP に続く番号記号は見出し本文としてタイトルに残す (#609)', async () => {
+    const res = await postJson({
+      markdown: '# \u00a0###\n次の段落',
+      note: 'メモ見出し',
+    })
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { path: string }
+
+    const stored = await env.VAULT.get(json.path)
+    // biome-ignore lint/style/noNonNullAssertion: assertion above guarantees non-null
+    const content = await stored!.text()
+    expect(content).toContain('source_title: "###"\n')
+    expect(content).toMatch(/^# \\###$/m)
+  })
+
   it('text の記号だけの先頭行は読み飛ばさない (#603)', async () => {
     const res = await postJson({ text: '# ###\n購入リスト' })
     expect(res.status).toBe(200)
