@@ -104,11 +104,13 @@ export async function saveTextClip(
     const line = rawLine?.trim()
     // ATX 見出しの前に置けるのは半角スペース3個まで。4個以上やタブはコード行なので
     // 記号を保持する (CommonMark 4.2, #567)。先頭の BOM はインデントに数えない。
-    const isHeading = /^﻿? {0,3}#{1,6}\s/.test(rawLine ?? '')
-    const opening = line?.match(/^#{1,6}\s+/)
+    const isHeading = /^﻿? {0,3}#{1,6}[ \t]/.test(rawLine ?? '')
+    // 区切りは半角スペースかタブだけ。NBSP などが続く行は通常の段落 (#573)。
+    const opening = line?.match(/^#{1,6}[ \t]+/)
     if (!line || !isHeading || !opening) return line
     return line
       .slice(opening[0].length)
+      .trimStart()
       .replace(/(?<![^ \t])#+$/, '')
       .trimEnd()
   }
