@@ -111,6 +111,15 @@ describe('normalizeUrl', () => {
     )
   })
 
+  it('ホスト名末尾のドットがあってもホスト別ルールを適用する（#582）', () => {
+    expect(
+      normalizeUrl('https://www.youtube.com./watch?v=abc&t=120&si=xyz'),
+    ).toBe('https://www.youtube.com./watch?v=abc&t=120')
+    expect(normalizeUrl('https://notyoutube.com./?si=keep')).toBe(
+      'https://notyoutube.com./?si=keep',
+    )
+  })
+
   it('GitHub Contents API の ref は版の指定なので削らない（#491）', () => {
     const a = normalizeUrl(
       'https://api.github.com/repos/keroway/obsidian-clipper/contents/README.md?ref=a69d020cbbd0a268b47a58cca5f198698386e94e',
@@ -1625,6 +1634,18 @@ describe('hostTagsFor', () => {
     ])
     expect(hostTagsFor('https://example.com/article', env)).toEqual([])
     expect(hostTagsFor('https://evilwww.example.com/article', env)).toEqual([])
+  })
+
+  it('ignores a trailing dot on the URL host and allowlist host (#582)', () => {
+    expect(hostTagsFor('https://www.youtube.com./watch?v=abc')).toEqual([
+      'youtube',
+    ])
+    expect(hostTagsFor('https://notyoutube.com./watch')).toEqual([])
+    const env = {
+      AUTO_TAGS_ALLOWLIST: 'example.com.:demo',
+    } as unknown as Bindings
+    expect(hostTagsFor('https://example.com/a', env)).toEqual(['demo'])
+    expect(hostTagsFor('https://example.com./a', env)).toEqual(['demo'])
   })
 
   it('keeps default rules matching www subdomains', () => {

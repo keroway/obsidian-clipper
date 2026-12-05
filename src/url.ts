@@ -48,8 +48,11 @@ const HOST_SCOPED_TRACKING_PARAMS: ReadonlyArray<
 // ホスト名がサフィックスと一致するか。サブドメインも後方一致で拾う
 // (例: m.youtube.com)。`evil-x.com` のような別ホストを誤って拾わないよう、
 // 部分一致ではなくドット境界で判定する。
-function hostMatches(host: string, suffix: string): boolean {
-  return host === suffix || host.endsWith(`.${suffix}`)
+// FQDN 表記の末尾ドット (`youtube.com.`) は同じホストなので、照合時だけ落とす (#582)。
+export function hostMatches(host: string, suffix: string): boolean {
+  const h = host.replace(/\.$/, '')
+  const s = suffix.replace(/\.$/, '')
+  return h === s || h.endsWith(`.${s}`)
 }
 
 export function normalizeUrl(input: string): string {

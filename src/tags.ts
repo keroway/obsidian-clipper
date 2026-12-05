@@ -1,5 +1,6 @@
 import type { Bindings } from './bindings'
 import { MAX_AUTO_TAGS } from './prompts'
+import { hostMatches } from './url'
 
 const MAX_AUTO_TAGS_TOTAL = 8
 
@@ -119,7 +120,7 @@ export function hostTagsFor(url: string, env?: Bindings): string[] {
   const rules = resolveHostTagRules(env?.AUTO_TAGS_ALLOWLIST)
   const tags: string[] = []
   for (const [suffix, tag] of rules) {
-    if (h === suffix || h.endsWith(`.${suffix}`)) tags.push(tag)
+    if (hostMatches(h, suffix)) tags.push(tag)
   }
   return tags
 }
