@@ -814,6 +814,23 @@ describe('buildReport', () => {
     expect(report).toContain('## First Section')
   })
 
+  it.each([
+    ['#\nOrdinary paragraph\n\n# Actual heading\nBody', 'Actual heading'],
+    ['# \r\nOrdinary paragraph\r\n\r\n# Actual heading\r\n', 'Actual heading'],
+    ['#  ##\nOrdinary paragraph\n# Actual heading', 'Actual heading'],
+    ['#\nOrdinary paragraph', 'https://example.com/a'],
+  ])(
+    '空の見出しの次行を記事見出しにしない: %j (#581)',
+    async (body, heading) => {
+      const report = await buildReport(['https://example.com/a'], ['model-a'], {
+        fetchMarkdown: async () => `Title:\nMarkdown Content:\n${body}`,
+        runModel: async (model) => okResult(model, '要約'),
+      })
+
+      expect(report).toContain(`\n## ${heading}\n`)
+    },
+  )
+
   it('全件本文取得失敗のとき、モデル実行0回・比較不成立を集計に反映する', async () => {
     const report = await buildReport(
       ['https://a.example', 'https://b.example'],

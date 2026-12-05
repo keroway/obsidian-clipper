@@ -355,7 +355,9 @@ async function runModel(
 // レポートの見出し専用の表示名。本文見出しへの補完は表示にだけ使い、
 // 要約プロンプトのタイトルには渡さない (本番は extractJinaTitle の結果のみ, #536)。
 function deriveHeading(md: string): string | undefined {
-  return md.match(/^#\s+(.+)$/m)?.[1]?.trim()
+  // 区切りは行内の半角スペース/タブに限り次行を拾わない。
+  // 空見出し (`#` や `# ##`) は飛ばして次の見出しを探す (#581)
+  return md.match(/^#[ \t]+(?![ \t]*#+[ \t]*$)(.*\S.*)$/m)?.[1]?.trim()
 }
 
 // モデル1回分の実行結果を4分類のどれかに落とす。空/空白のみの要約は
