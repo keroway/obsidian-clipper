@@ -485,9 +485,11 @@ async function buildReport(
       const a = agg.get(model)!
       const kind = recordResult(a, r)
 
+      // 見出しは1行に保つ。複数行エラーは1行目だけを見出しに出し、全文は下の引用に置く (#578)
+      const errorLines = r.error?.split(/\r\n|\r|\n/) ?? []
       const flag =
         kind === 'error'
-          ? `❌ error: ${r.error}`
+          ? `❌ error: ${errorLines[0]}`
           : kind === 'empty'
             ? '❌ 空要約'
             : kind === 'foreign'
@@ -495,9 +497,8 @@ async function buildReport(
               : '✅ 検査対象の文字混入なし'
       out.push(`### \`${model}\` — ${r.latencyMs}ms — ${flag}`)
       out.push('')
-      out.push(
-        r.summary ? `> ${r.summary.replace(/\r\n|\r|\n/g, '\n> ')}` : '> (空)',
-      )
+      const detail = errorLines.length > 1 ? r.error : r.summary
+      out.push(detail ? `> ${detail.replace(/\r\n|\r|\n/g, '\n> ')}` : '> (空)')
       out.push('')
     }
   }

@@ -752,6 +752,42 @@ describe('buildReport', () => {
     ['CR', '\r'],
     ['CRLF', '\r\n'],
     ['LF', '\n'],
+  ])(
+    '%s 区切りの API エラーは見出しを1行に保ち全文を引用する (#578)',
+    async (_name, eol) => {
+      const message = ['Model unavailable', 'Check status', 'Retry later'].join(
+        eol,
+      )
+      const original = globalThis.fetch
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({ success: false, errors: [{ message }] }),
+          { status: 503 },
+        )) as unknown as typeof fetch
+      try {
+        const report = await buildReport(
+          ['https://example.com/a'],
+          ['model-a'],
+          {
+            fetchMarkdown: async () => '本文',
+            runModel: (model, md, title) =>
+              runModel('acc', 'tok', model, md, title),
+          },
+        )
+
+        expect(report).toMatch(
+          /### `model-a` — \d+ms — ❌ error: http 503: Model unavailable\n\n> http 503: Model unavailable\n> Check status\n> Retry later\n\n## 集計/,
+        )
+      } finally {
+        globalThis.fetch = original
+      }
+    },
+  )
+
+  it.each([
+    ['CR', '\r'],
+    ['CRLF', '\r\n'],
+    ['LF', '\n'],
   ])('%s 区切りの要約は空行を含む全行を引用する (#546)', async (_name, eol) => {
     const summary = `First paragraph.${eol}${eol}Second paragraph.`
     const report = await buildReport(['https://example.com/a'], ['model-a'], {
