@@ -494,7 +494,9 @@ async function buildReport(
     // 本番 (src/fetch-article.ts) と同じ抽出 (メタデータ部限定, #512 / 空の Title 行, #280)
     const title = extractJinaTitle(md)
 
-    out.push(`## ${title ?? deriveHeading(md) ?? url}`)
+    // 末尾の `#` 列は ATX 見出しの閉じ記号になるため先頭だけエスケープする (#600)
+    const escapedTitle = title?.replace(/(^|[ \t])(#+[ \t]*)$/, '$1\\$2')
+    out.push(`## ${escapedTitle ?? deriveHeading(md) ?? url}`)
     out.push('')
     out.push(`<${url}>`)
     out.push('')

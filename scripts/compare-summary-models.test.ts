@@ -815,6 +815,26 @@ describe('buildReport', () => {
   })
 
   it.each([
+    ['Release #', 'Release \\#'],
+    ['Release ##', 'Release \\##'],
+    ['##', '\\##'],
+    ['C#', 'C#'],
+    ['Issue #1', 'Issue #1'],
+  ])(
+    '末尾の番号記号が見出しから消えないようにする: %j (#600)',
+    async (title, heading) => {
+      const runStub = vi.fn(async (model: string) => okResult(model, '要約'))
+      const report = await buildReport(['https://example.com/a'], ['model-a'], {
+        fetchMarkdown: async () => `Title: ${title}\nMarkdown Content:\n本文`,
+        runModel: runStub,
+      })
+
+      expect(report).toContain(`\n## ${heading}\n`)
+      expect(runStub).toHaveBeenCalledWith('model-a', expect.any(String), title)
+    },
+  )
+
+  it.each([
     ['#\nOrdinary paragraph\n\n# Actual heading\nBody', 'Actual heading'],
     ['# \r\nOrdinary paragraph\r\n\r\n# Actual heading\r\n', 'Actual heading'],
     ['#  ##\nOrdinary paragraph\n# Actual heading', 'Actual heading'],
