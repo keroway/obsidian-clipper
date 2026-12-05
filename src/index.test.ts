@@ -167,6 +167,17 @@ describe('normalizeUrl', () => {
     ).not.toBe(normalizeUrl('https://example.com/?view=detail'))
   })
 
+  it('drops the query when only empty separators remain after stripping (#624)', () => {
+    for (const query of ['utm_source=mail&', '&utm_source=mail', 'gclid=a&&']) {
+      expect(normalizeUrl(`https://example.com/article?${query}`)).toBe(
+        'https://example.com/article',
+      )
+    }
+    expect(normalizeUrl('https://example.com/a?utm_source=x&#frag')).toBe(
+      'https://example.com/a#frag',
+    )
+  })
+
   it('strips gclid', () => {
     const input = 'https://example.com/page?gclid=abc123&q=hello'
     expect(normalizeUrl(input)).toBe('https://example.com/page?q=hello')
@@ -4251,6 +4262,20 @@ describe('POST /clip - duplicate detection', () => {
       expect(json.duplicate).toBe(true)
       expect(json.path).toBe(json1.path)
     }
+  })
+
+  it('追跡パラメータと末尾の & が付いた再クリップを重複と判定する (#624)', async () => {
+    mockJina()
+    const url = 'https://example.com/dedup-trailing-amp-624'
+
+    const res1 = await clipUrl(url)
+    const json1 = (await res1.json()) as { ok: boolean; path: string }
+    expect(json1.ok).toBe(true)
+
+    const res2 = await clipUrl(`${url}?utm_source=mail&`)
+    const json2 = (await res2.json()) as { duplicate: boolean; path: string }
+    expect(json2.duplicate).toBe(true)
+    expect(json2.path).toBe(json1.path)
   })
 
   it('saves successfully with ?refresh=1 even if duplicate', async () => {
