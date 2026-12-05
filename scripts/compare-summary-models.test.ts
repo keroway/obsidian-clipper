@@ -204,6 +204,26 @@ function okResult(model: string, summary: string): ModelResult {
 }
 
 describe('fetchMarkdown', () => {
+  it('キーの有無にかかわらず Accept: text/plain を指定する (#611)', async () => {
+    const original = globalThis.fetch
+    const sent: Headers[] = []
+    globalThis.fetch = (async (_: unknown, init?: RequestInit) => {
+      sent.push(new Headers(init?.headers))
+      return new Response('本文', { status: 200 })
+    }) as unknown as typeof fetch
+    try {
+      await fetchMarkdown('https://example.invalid')
+      await fetchMarkdown('https://example.invalid', 'key')
+      expect(sent.map((h) => h.get('accept'))).toEqual([
+        'text/plain',
+        'text/plain',
+      ])
+      expect(sent[1].get('authorization')).toBe('Bearer key')
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
   it('空白のみの 200 応答を取得失敗にする (#245)', async () => {
     const original = globalThis.fetch
     globalThis.fetch = (async () =>
