@@ -578,6 +578,24 @@ describe('renderNote', () => {
     }
   })
 
+  // issue #586: 末尾の # が ATX 見出しの閉じ記号として表示から消える
+  it('escapes a trailing hash run that would close the heading', () => {
+    for (const [title, heading] of [
+      ['release #', 'release \\#'],
+      ['release\t##', 'release\t\\##'],
+      ['release # ', 'release \\#'],
+      ['#', '\\#'],
+      ['###', '\\###'],
+      ['release#', 'release#'],
+      ['# release', '# release'],
+    ]) {
+      const note = renderNote({ ...baseOpts, title, body: 'sample body' })
+      expect(note).toContain(`\n# ${heading}\n`)
+      expect(note).toContain(`source_title: ${JSON.stringify(title)}`)
+      expect(note).toContain('## 本文\nsample body')
+    }
+  })
+
   // issue #148: NUL が frontmatter に素通しされ YAML 解析が壊れる
   it('escapes NUL and other control characters in title as \\xNN', () => {
     const note = renderNote({

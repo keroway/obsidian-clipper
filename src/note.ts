@@ -118,7 +118,13 @@ export function renderNote(opts: {
   // 改行を含むと2行目以降が見出しの外に出るので見出しは1行にする。
   // source_title には yamlEscape で元の値を残す (issue #541)。
   if (opts.title) {
-    parts.push(`# ${opts.title.replace(/[\r\n]+/g, ' ').trim()}`, '')
+    // 空白区切り (または単独) の末尾 `#` 列は ATX 見出しの閉じ記号として
+    // 表示から消えるので、先頭の 1 文字をエスケープする (issue #586)。
+    const heading = opts.title
+      .replace(/[\r\n]+/g, ' ')
+      .trim()
+      .replace(/(^|[ \t])(#+)$/, '$1\\$2')
+    parts.push(`# ${heading}`, '')
   }
   if (opts.url) parts.push(`<${opts.url}>`, '')
 
