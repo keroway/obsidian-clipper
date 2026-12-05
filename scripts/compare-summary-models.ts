@@ -342,8 +342,9 @@ async function runModel(
       summary: '',
       latencyMs: Date.now() - started,
       foreign: [],
+      // 非 2xx の本文待ちで期限切れになった場合もステータスを残す (#571)
       error: controller.signal.aborted
-        ? `timeout after ${timeoutMs}ms`
+        ? `${httpError ? `${httpError}: ` : ''}timeout after ${timeoutMs}ms`
         : (httpError ?? (e as Error).message),
     }
   } finally {
