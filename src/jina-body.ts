@@ -24,12 +24,16 @@ export function isJinaHeaderOnly(md: string): boolean {
 /**
  * Jina のタイトルを取り出す (#512)。`Markdown Content:` 区切りがあれば、その前の
  * メタデータ部だけを探す。ヘッダーに Title が無い応答で本文中の `Title:` 行を
- * 記事タイトルと取り違えないため。区切りが無い応答は全体を探す (従来どおり)。
+ * 記事タイトルと取り違えないため。区切りが無い応答は先頭の段落だけを探す (#636)。
  * 空白は水平空白に限る。\s だと空の Title 行から次行まで取り込んでしまう (#280)。
  */
 export function extractJinaTitle(md: string): string | undefined {
   const sep = md.match(/^Markdown Content:/m)
-  const head = sep?.index === undefined ? md : md.slice(0, sep.index)
+  // 区切りが無いときは応答先頭の最初の段落 (空行まで) だけをヘッダー候補にする (#636)。
+  const head =
+    sep?.index === undefined
+      ? (md.replace(/^(?:[ \t]*\r?\n)+/, '').split(/\r?\n[ \t]*\r?\n/)[0] ?? '')
+      : md.slice(0, sep.index)
   const m = head.match(/^Title:[ \t]*([^\r\n]*)$/m)
   return m?.[1].trim() || undefined
 }

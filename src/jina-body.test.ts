@@ -26,7 +26,18 @@ describe('extractJinaTitle (#512)', () => {
     ).toBeUndefined()
   })
 
-  it('searches the whole text when there is no Markdown Content separator', () => {
+  it('takes a leading Title when there is no Markdown Content separator', () => {
     expect(extractJinaTitle('Title: Plain\n\nBody')).toBe('Plain')
+    expect(extractJinaTitle('\n\nTitle: Plain\nAuthor: A\n\nBody')).toBe(
+      'Plain',
+    )
+  })
+
+  it('ignores a Title line after the first paragraph without a separator (#636)', () => {
+    expect(
+      extractJinaTitle(
+        'An article about bibliographies.\n\nTitle: Example book\nAuthor: Example Author',
+      ),
+    ).toBeUndefined()
   })
 })
