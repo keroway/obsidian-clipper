@@ -267,7 +267,7 @@ bunx wrangler secret put ANTHROPIC_API_KEY
 
 その後、`wrangler.jsonc` の `vars.SUMMARY_PROVIDER` を `"anthropic"` にしてデプロイします。既定の Anthropic モデルは `claude-haiku-4-5-20251001` です。`vars.ANTHROPIC_MODEL` で変更できます。
 
-Anthropic 経路が 4xx、5xx、または 30 秒タイムアウトで失敗した場合、Worker は Workers AI に 1 回フォールバックします。それでも要約に失敗した場合も、クリップは保存されます。
+Anthropic 経路が 4xx、5xx、または 30 秒タイムアウトで失敗した場合、Worker は Workers AI に 1 回フォールバックします。Workers AI での要約が成功した場合は、`NOTIFY_WEBHOOK_URL` (設定時) に縮退通知を送ります。Workers AI も失敗する、または空の要約を返した場合は、縮退通知ではなく要約失敗通知を送ります。いずれの場合もクリップは保存されます。
 
 ### 7. 任意: Browser Rendering フォールバックを設定する
 
