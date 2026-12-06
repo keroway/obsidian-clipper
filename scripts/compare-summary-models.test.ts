@@ -740,6 +740,40 @@ describe('runModel', () => {
   })
 
   it.each([
+    [
+      'message と code',
+      [{ code: 1000, message: 'boom' }],
+      'api success=false (http 200): boom (code 1000)',
+    ],
+    [
+      'code のみ',
+      [{ code: 1000 }],
+      'api success=false (http 200): (code 1000)',
+    ],
+    [
+      'message のみ',
+      [{ message: 'boom' }],
+      'api success=false (http 200): boom',
+    ],
+    ['空の errors', [], 'api success=false (http 200)'],
+    ['errors なし', undefined, 'api success=false (http 200)'],
+  ])(
+    'HTTP 200 の API 失敗 (%s) は理由とコードを残す (#628)',
+    async (_name, errors, expected) => {
+      const original = globalThis.fetch
+      globalThis.fetch = (async () =>
+        jsonResponse({ success: false, errors })) as unknown as typeof fetch
+      try {
+        const r = await runModel('acc', 'tok', 'model', 'body', undefined)
+        expect(r.error).toBe(expected)
+        expect(classifyResult(r)).toBe('error')
+      } finally {
+        globalThis.fetch = original
+      }
+    },
+  )
+
+  it.each([
     ['HTML 本文', '<html>Bad Gateway</html>', 'http 502'],
     ['空本文', '', 'http 502'],
     ['JSON の null', 'null', 'http 502'],
