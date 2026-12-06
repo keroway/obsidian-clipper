@@ -100,6 +100,11 @@ export function normalizeUrl(input: string): string {
       u.search = kept.every((pair) => pair === '') ? '' : `?${kept.join('&')}`
     }
   }
+  // 空のフラグメント (`/a#`) は hash が '' でも `#` が残るので、セッターで消して
+  // フラグメントなしの URL と同じキーに揃える。値のあるアンカーは維持する (#635)
+  if (u.hash === '') {
+    u.hash = ''
+  }
   // 末尾の / は残す/消すで割れるので触らない
   return u.toString()
 }
