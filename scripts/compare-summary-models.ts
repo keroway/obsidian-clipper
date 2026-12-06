@@ -145,8 +145,9 @@ function parseArgs(argv: string[]): {
 function uniqueUrls(urls: string[]): string[] {
   const seen = new Map<string, string>()
   for (const u of urls) {
-    // 直列化結果の `#` はフラグメントの開始だけに現れる
-    const key = parseHttpUrl(u)?.split('#')[0] ?? u
+    // 直列化結果の `#` はフラグメントの開始だけに現れる。
+    // 末尾の空クエリ区切り `?` も normalizeUrl と同様に除く (#643)
+    const key = (parseHttpUrl(u)?.split('#')[0] ?? u).replace(/\?$/, '')
     if (!seen.has(key)) seen.set(key, u)
   }
   return [...seen.values()]
