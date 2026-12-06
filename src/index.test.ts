@@ -2395,6 +2395,16 @@ describe('fetchArticle', () => {
     expect(r.err).toBeUndefined()
   })
 
+  it('keeps a plain body of label lines ending with Markdown Content: (#627)', async () => {
+    const body = 'Status: ready\nMarkdown Content:\n'
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => new Response(body, { status: 200 }),
+    )
+    const r = await fetchArticle('https://example.com/c', jinaOnlyEnv)
+    expect(r.err).toBeUndefined()
+    expect(r.md).toContain('Status: ready')
+  })
+
   it('does not fall back to browser-rendering when a 503 retry is followed by an empty body (#153)', async () => {
     let brCalled = false
     let jinaCalls = 0

@@ -15,6 +15,9 @@ export function isJinaHeaderOnly(md: string): boolean {
     .split(/\r?\n/)
     .every((l) => l.trim() === '' || headerLine.test(l))
   if (!isHeader) return false
+  // `Status: ready` のような任意の「ラベル:」行だけではプレーン本文と区別できない
+  // ため、Jina 固有のメタデータがある応答だけを対象にする (#627)。
+  if (!/^(?:Title|URL Source):/m.test(head)) return false
   return md.slice(m.index + m[0].length).trim() === ''
 }
 

@@ -283,6 +283,18 @@ describe('fetchMarkdown', () => {
     }
   })
 
+  it('ラベル行だけのプレーン本文は受理する (#627)', async () => {
+    const original = globalThis.fetch
+    const text = 'Status: ready\nMarkdown Content:\n'
+    globalThis.fetch = (async () =>
+      new Response(text, { status: 200 })) as unknown as typeof fetch
+    try {
+      await expect(fetchMarkdown('https://example.invalid')).resolves.toBe(text)
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
   it('ヘッダー付きで本文がある応答は受理する (#503)', async () => {
     const original = globalThis.fetch
     const text =
