@@ -47,7 +47,7 @@ Worker はショートカット、ブックマークレット、スクリプト�
 - 同じ `POST /clip` エンドポイントで、プレーンテキスト/Markdown のメモ (JSON ボディ) や画像 (`multipart/form-data`) もクリップできます (ADR 0011)。
 - `created`、`updated`、`source`、`source_url`、`source_title`、`tags`、`summary` を含む Dataview 向けの frontmatter 付き Markdown を保存します。
 - 既定では Workers AI、設定時は Anthropic Claude Haiku 4.5 で要約できます。Anthropic 経路が失敗した場合は Workers AI に 1 回フォールバックします。
-- ホスト名 allowlist からタグを付与できます。手動タグがない場合に限り、本文から最大 3 個の LLM タグを生成する設定もあります。
+- ホスト名 allowlist からタグを付与できます。正規化後に有効な手動タグが残らない場合に限り、本文から最大 3 個の LLM タグを生成する設定もあります(`!!!` のように正規化後に空になるタグは除外されるため、生成の抑止になりません)。
 - 本文抽出には Jina Reader を使います。`JINA_API_KEY` を設定すると rate limit が緩和されます。429 または 503 の場合はリトライし、設定済みなら Cloudflare Browser Rendering にフォールバックします。
 - `utm_*`、`gclid`、X/Twitter の共有パラメータなどを除去して URL を正規化します。`twitter.com` と `mobile.twitter.com` は `x.com` に揃えます。
 - Cloudflare Secrets に保存した共有シークレットで Bearer 認証を行います。
@@ -412,14 +412,14 @@ Jina Reader や要約の失敗は、URL クリップにおいてもエラース�
 | `MAX_IMAGE_BYTES` | `"10485760"` | 画像クリップで許可する最大バイト数 (ADR 0011)。 |
 | `MAX_TEXT_CLIP_BYTES` | `"1048576"` | 許可する最大バイト数。テキスト/Markdown クリップの本文と、URL・画像クリップの title/note/selection/tags/url フィールドに共通で適用される (#176)。 |
 | `ENABLE_SUMMARY` | `"true"` | 要約を有効にします。 |
-| `ENABLE_AUTO_TAGS` | `"false"` | 手動タグがない場合に LLM タグを生成します。旧名 `ENABLE_AUTO_TAG` は `ENABLE_AUTO_TAGS` が未設定のときだけ参照します。同梱の `wrangler.jsonc` には `ENABLE_AUTO_TAGS` があるため、旧名を追加せずその値を変更してください。 |
+| `ENABLE_AUTO_TAGS` | `"false"` | 本文が 200 文字(UTF-16 コード単位で数えるため、絵文字は 2 と数えます)を超え、かつ正規化後に有効な手動タグが残らない場合に LLM タグを生成します(`!!!` のように正規化後に空になるタグは数えません)。旧名 `ENABLE_AUTO_TAG` は `ENABLE_AUTO_TAGS` が未設定のときだけ参照します。同梱の `wrangler.jsonc` には `ENABLE_AUTO_TAGS` があるため、旧名を追加せずその値を変更してください。 |
 | `AUTO_TAGS_ALLOWLIST` | `""` | 追加の固定ホスト名タグ。例: `zenn.dev:zenn,github.com:github`。 |
 | `SUMMARY_MODEL` | `"@cf/meta/llama-3.1-8b-instruct-fp8"` | Workers AI のモデル。 |
 | `SUMMARY_PROVIDER` | `"workers-ai"` | `"workers-ai"` または `"anthropic"`。 |
 | `ANTHROPIC_MODEL` | `"claude-haiku-4-5-20251001"` | Anthropic のモデル ID。 |
 
 タグは固定の `clipped` を含めて合計 **8 件まで**です。切り詰める前に次の優先順位で統合します:
-`clipped` → ホスト名 allowlist タグ → リクエストの手動 `tags` → LLM 生成タグ(手動タグが無いときのみ)。
+`clipped` → ホスト名 allowlist タグ → リクエストの手動 `tags` → LLM 生成タグ(正規化後に有効な手動タグが残らないときのみ)。
 手動タグを多く渡すと、上限に達した時点で後ろのものが黙って切り捨てられることがあります。
 最終的なタグ一覧は `/clip` 応答の `tags` に返るので、切り詰めはそこで確認できます。
 
