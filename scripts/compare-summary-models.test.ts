@@ -283,6 +283,18 @@ describe('fetchMarkdown', () => {
     }
   })
 
+  it('ラベル行だけのプレーン本文は受理する (#627)', async () => {
+    const original = globalThis.fetch
+    const text = 'Status: ready\nMarkdown Content:\n'
+    globalThis.fetch = (async () =>
+      new Response(text, { status: 200 })) as unknown as typeof fetch
+    try {
+      await expect(fetchMarkdown('https://example.invalid')).resolves.toBe(text)
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
   it('ヘッダー付きで本文がある応答は受理する (#503)', async () => {
     const original = globalThis.fetch
     const text =
@@ -862,6 +874,28 @@ describe('buildReport', () => {
       undefined,
     )
     expect(report).toContain('## First Section')
+  })
+
+  it('ラベル行だけのプレーン本文はモデルへの入力に渡る (#627)', async () => {
+    const original = globalThis.fetch
+    const text = 'Status: ready\nMarkdown Content:\n'
+    globalThis.fetch = (async () =>
+      new Response(text, { status: 200 })) as unknown as typeof fetch
+    const runStub = vi.fn(async (model: string) => okResult(model, '要約'))
+    try {
+      await buildReport(['https://example.com/a'], ['model-a'], {
+        fetchMarkdown,
+        runModel: runStub,
+      })
+    } finally {
+      globalThis.fetch = original
+    }
+
+    expect(runStub).toHaveBeenCalledWith(
+      'model-a',
+      expect.stringContaining('Status: ready'),
+      undefined,
+    )
   })
 
   it.each([

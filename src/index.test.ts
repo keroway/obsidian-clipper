@@ -2395,6 +2395,16 @@ describe('fetchArticle', () => {
     expect(r.err).toBeUndefined()
   })
 
+  it('keeps a plain body of label lines ending with Markdown Content: (#627)', async () => {
+    const body = 'Status: ready\nMarkdown Content:\n'
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => new Response(body, { status: 200 }),
+    )
+    const r = await fetchArticle('https://example.com/c', jinaOnlyEnv)
+    expect(r.err).toBeUndefined()
+    expect(r.md).toContain('Status: ready')
+  })
+
   it('does not fall back to browser-rendering when a 503 retry is followed by an empty body (#153)', async () => {
     let brCalled = false
     let jinaCalls = 0
@@ -4104,6 +4114,32 @@ describe('POST /clip integration', () => {
     const content2 = await stored2!.text()
     expect(content1).toContain('collision-article-one')
     expect(content2).toContain('collision-article-two')
+  })
+
+  it('saves a plain body of label lines ending with Markdown Content: (#627)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async (input: RequestInfo | URL) => {
+        if (input.toString().startsWith('https://r.jina.ai/')) {
+          return new Response('Status: ready\nMarkdown Content:\n', {
+            status: 200,
+          })
+        }
+        return new Response('Not Found', { status: 404 })
+      },
+    )
+    const res = await SELF.fetch('http://example.com/clip', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${env.SHARED_SECRET}`,
+      },
+      body: JSON.stringify({ url: 'https://example.com/plain-body-627' }),
+    })
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { path: string; fetchFailed?: boolean }
+    expect(json.fetchFailed).toBeFalsy()
+    const stored = await env.VAULT.get(json.path)
+    expect(await stored?.text()).toContain('Status: ready')
   })
 
   it.each([
