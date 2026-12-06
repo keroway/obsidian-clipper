@@ -48,4 +48,20 @@ describe('extractJinaTitle (#512)', () => {
       ),
     ).toBeUndefined()
   })
+
+  it('does not adopt a later paragraph Title when only generic labels precede the separator (#646)', () => {
+    expect(
+      extractJinaTitle(
+        'Status: ready\n\nTitle: Sample field\nMarkdown Content:\nActual article text',
+      ),
+    ).toBeUndefined()
+  })
+
+  it('keeps the Title of a real header with URL Source before the separator (#646)', () => {
+    expect(
+      extractJinaTitle(
+        'Title: Actual title\n\nURL Source: https://example.com/a\n\nMarkdown Content:\nBody',
+      ),
+    ).toBe('Actual title')
+  })
 })

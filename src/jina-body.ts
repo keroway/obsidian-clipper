@@ -35,8 +35,14 @@ export function extractJinaTitle(md: string): string | undefined {
   const headerLine = /^[A-Za-z][A-Za-z ]*:/
   const isMetadata =
     sep?.index !== undefined &&
-    sepHead.split(/\r?\n/).every((l) => l.trim() === '' || headerLine.test(l))
-  // 区切りが無いときは応答先頭の最初の段落 (空行まで) だけをヘッダー候補にする (#636)。
+    sepHead
+      .split(/\r?\n/)
+      .every((l) => l.trim() === '' || headerLine.test(l)) &&
+    // `Status: ready` のような汎用ラベル行だけの前置部は Jina のメタデータと
+    // 区別できない。`URL Source:` がある応答だけをメタデータとみなし、
+    // それ以外は先頭の段落だけを候補にする (#646)。
+    /^URL Source:/m.test(sepHead)
+  // 区切りが無い、またはメタデータと判別できないときは応答先頭の最初の段落 (空行まで) だけをヘッダー候補にする (#636)。
   const head = isMetadata
     ? sepHead
     : (md.replace(/^(?:[ \t]*\r?\n)+/, '').split(/\r?\n[ \t]*\r?\n/)[0] ?? '')
