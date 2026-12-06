@@ -190,6 +190,19 @@ describe('normalizeUrl', () => {
     )
   })
 
+  it('drops an empty fragment but keeps a real anchor (#635)', () => {
+    expect(normalizeUrl('https://example.com/a#')).toBe('https://example.com/a')
+    expect(normalizeUrl('https://example.com/a?q=1#')).toBe(
+      'https://example.com/a?q=1',
+    )
+    expect(normalizeUrl('https://example.com/a?#')).toBe(
+      'https://example.com/a',
+    )
+    expect(normalizeUrl('https://example.com/a#section')).toBe(
+      'https://example.com/a#section',
+    )
+  })
+
   it('strips gclid', () => {
     const input = 'https://example.com/page?gclid=abc123&q=hello'
     expect(normalizeUrl(input)).toBe('https://example.com/page?q=hello')
