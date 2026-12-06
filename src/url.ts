@@ -82,7 +82,11 @@ export function normalizeUrl(input: string): string {
   )
   // searchParams.delete は残りのクエリまで再直列化する (%20→+、~→%7E 等) ため、
   // 生のクエリ文字列をペア単位で絞り込み、残す部分の順序とエンコードを保つ (#496)。
-  if (u.search !== '') {
+  if (u.search === '') {
+    // 入力時点で空のクエリ (`/article?`) は search が '' でも `?` が残るので、
+    // セッターで null にしてクエリなしの URL と同じキーに揃える (#631)
+    u.search = ''
+  } else {
     const pairs = u.search.slice(1).split('&')
     const kept = pairs.filter((pair) => {
       // URLSearchParams は先頭の `?` を区切りとして落とすため、`&` を前置して
