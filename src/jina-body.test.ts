@@ -40,4 +40,12 @@ describe('extractJinaTitle (#512)', () => {
       ),
     ).toBeUndefined()
   })
+
+  it('does not treat a body label with a value as the separator (#639)', () => {
+    expect(
+      extractJinaTitle(
+        'Article introduction\n\nTitle: Sample field\nMarkdown Content: sample value\nActual article text',
+      ),
+    ).toBeUndefined()
+  })
 })

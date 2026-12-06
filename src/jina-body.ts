@@ -28,12 +28,18 @@ export function isJinaHeaderOnly(md: string): boolean {
  * 空白は水平空白に限る。\s だと空の Title 行から次行まで取り込んでしまう (#280)。
  */
 export function extractJinaTitle(md: string): string | undefined {
-  const sep = md.match(/^Markdown Content:/m)
+  // 区切りは同じ行に値を持たない `Markdown Content:` 行だけ。かつ手前がラベル行のみの
+  // メタデータ部であること。本文中の `Markdown Content: x` は区切りとみなさない (#639)。
+  const sep = md.match(/^Markdown Content:[ \t]*(?:\r?\n|$)/m)
+  const sepHead = sep?.index === undefined ? '' : md.slice(0, sep.index)
+  const headerLine = /^[A-Za-z][A-Za-z ]*:/
+  const isMetadata =
+    sep?.index !== undefined &&
+    sepHead.split(/\r?\n/).every((l) => l.trim() === '' || headerLine.test(l))
   // 区切りが無いときは応答先頭の最初の段落 (空行まで) だけをヘッダー候補にする (#636)。
-  const head =
-    sep?.index === undefined
-      ? (md.replace(/^(?:[ \t]*\r?\n)+/, '').split(/\r?\n[ \t]*\r?\n/)[0] ?? '')
-      : md.slice(0, sep.index)
+  const head = isMetadata
+    ? sepHead
+    : (md.replace(/^(?:[ \t]*\r?\n)+/, '').split(/\r?\n[ \t]*\r?\n/)[0] ?? '')
   const m = head.match(/^Title:[ \t]*([^\r\n]*)$/m)
   return m?.[1].trim() || undefined
 }
