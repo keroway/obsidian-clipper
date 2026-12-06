@@ -287,16 +287,23 @@ async function runModel(
     const data = JSON.parse(raw) as {
       success?: boolean
       result?: { response?: unknown }
-      errors?: Array<{ message?: string }>
+      errors?: Array<{ code?: number | string; message?: string }>
     }
     // 本文の読み取り・解析完了までを計測区間とし、成功/APIエラー/例外で揃える (#282)
     const latencyMs = Date.now() - started
     if (!res.ok || !data.success) {
       // 非 2xx は API メッセージがあってもステータスを残す (#542)
-      const apiMessage = data.errors?.map((e) => e.message).join('; ')
-      const msg =
-        [httpError, apiMessage].filter(Boolean).join(': ') ||
-        `http ${res.status}`
+      const apiDetail = data.errors
+        ?.map((e) =>
+          [e.message, e.code === undefined ? '' : `(code ${e.code})`]
+            .filter(Boolean)
+            .join(' '),
+        )
+        .filter(Boolean)
+        .join('; ')
+      // 2xx は HTTP ステータスだけでは失敗に見えないため、API 側の失敗だと明記する (#628)
+      const prefix = httpError ?? `api success=false (http ${res.status})`
+      const msg = [prefix, apiDetail].filter(Boolean).join(': ')
       return { model, summary: '', latencyMs, foreign: [], error: msg }
     }
     // 本番 (src/llm.ts) と同じく、非文字列の response は要約として受理しない (#285)
