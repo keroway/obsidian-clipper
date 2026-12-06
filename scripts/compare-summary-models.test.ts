@@ -67,6 +67,24 @@ describe('比較対象 URL の一意化 (#532)', () => {
     expect(report).toContain('| `@cf/x` | 1/1 | 0 | 0 | 0 | 1 | 1ms | 0/1 |')
   })
 
+  it('空クエリの有無だけが異なる URL は 1 件にし、値付きクエリは別件で残す (#643)', async () => {
+    const base = 'https://example.invalid/a'
+    const urls = [base, `${base}?`, `${base}?#part`, `${base}?v=1`]
+    expect(uniqueUrls(urls)).toEqual([base, `${base}?v=1`])
+    const fetchStub = vi.fn(async () => '本文')
+    const report = await buildReport(urls, ['@cf/x'], {
+      fetchMarkdown: fetchStub,
+      runModel: async (model) => ({
+        model,
+        summary: '要約',
+        latencyMs: 1,
+        foreign: [],
+      }),
+    })
+    expect(fetchStub).toHaveBeenCalledTimes(2)
+    expect(report).toContain('| `@cf/x` | 2/2 |')
+  })
+
   it('パスやクエリが異なる URL は別件のまま扱う (#616)', () => {
     const urls = [
       'https://example.invalid/a#x',
