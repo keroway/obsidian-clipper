@@ -103,26 +103,30 @@ export async function saveTextClip(
     // 中身の無い ATX 見出し (`#`, `# ###`) はタイトルにせず次の行を使う (#603)。
     const isMarkdown = hasBodyText(payload.markdown)
     const emptyHeading = /^﻿? {0,3}#{1,6}(?:[ \t]+#+)?[ \t]*$/
-    const rawLine = s
-      ?.split(/\r\n|\r|\n/)
-      .find((l) => l.trim().length > 0 && !(isMarkdown && emptyHeading.test(l)))
-    const line = rawLine?.trim()
-    // ATX 見出しの前に置けるのは半角スペース3個まで。4個以上やタブはコード行なので
-    // 記号を保持する (CommonMark 4.2, #567)。先頭の BOM はインデントに数えない。
-    // text はプレーンテキストなので、markdown を採用したときだけ見出しとみなす (#591)。
-    const isHeading = isMarkdown && /^﻿? {0,3}#{1,6}[ \t]/.test(rawLine ?? '')
-    // 区切りは半角スペースかタブだけ。NBSP などが続く行は通常の段落 (#573)。
-    const opening = line?.match(/^#{1,6}[ \t]+/)
-    if (!rawLine || !line || !isHeading || !opening) return line
-    // 閉じ記号の後ろに置けるのは半角スペースとタブだけなので、行末の空白を
-    // 残した状態で判定する。NBSP などが続くハッシュ列は見出し本文 (#577)。
-    // 開き記号の直後に残る NBSP などは見出し本文なので、閉じ記号の判定を
-    // 終えてから空白を整える (#609)。
-    return rawLine
-      .trimStart()
-      .slice(opening[0].length)
-      .replace(/(?<![^ \t])#+(?=[ \t]*$)/, '')
-      .trim()
+    // 閉じ記号の除去と trim で空になる見出しも飛ばして次の候補を探す (#642)。
+    for (const rawLine of s?.split(/\r\n|\r|\n/) ?? []) {
+      if (rawLine.trim().length === 0) continue
+      if (isMarkdown && emptyHeading.test(rawLine)) continue
+      const line = rawLine.trim()
+      // ATX 見出しの前に置けるのは半角スペース3個まで。4個以上やタブはコード行なので
+      // 記号を保持する (CommonMark 4.2, #567)。先頭の BOM はインデントに数えない。
+      // text はプレーンテキストなので、markdown を採用したときだけ見出しとみなす (#591)。
+      const isHeading = isMarkdown && /^﻿? {0,3}#{1,6}[ \t]/.test(rawLine)
+      // 区切りは半角スペースかタブだけ。NBSP などが続く行は通常の段落 (#573)。
+      const opening = line.match(/^#{1,6}[ \t]+/)
+      if (!isHeading || !opening) return line
+      // 閉じ記号の後ろに置けるのは半角スペースとタブだけなので、行末の空白を
+      // 残した状態で判定する。NBSP などが続くハッシュ列は見出し本文 (#577)。
+      // 開き記号の直後に残る NBSP などは見出し本文なので、閉じ記号の判定を
+      // 終えてから空白を整える (#609)。
+      const text = rawLine
+        .trimStart()
+        .slice(opening[0].length)
+        .replace(/(?<![^ \t])#+(?=[ \t]*$)/, '')
+        .trim()
+      if (text) return text
+    }
+    return undefined
   }
   const title =
     payload.title?.trim() ||

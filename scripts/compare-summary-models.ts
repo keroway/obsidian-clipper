@@ -385,7 +385,9 @@ function deriveHeading(md: string): string | undefined {
     )?.[1]
     // 閉じ記号は半角スペース/タブだけが前後できる (CommonMark 4.2)。先に外してから trim し、
     // NBSP などの手前にある本文の `#` は残して出力側でエスケープする (#604)
-    if (heading) return heading.replace(/[ \t]+#+[ \t]*$/, '').trim()
+    // 外して trim した結果が空なら採用せず次の見出しを探す (#642)
+    const text = heading?.replace(/[ \t]+#+[ \t]*$/, '').trim()
+    if (text) return text
   }
   return undefined
 }
