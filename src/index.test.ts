@@ -178,6 +178,18 @@ describe('normalizeUrl', () => {
     )
   })
 
+  it('drops an empty query present in the input (#631)', () => {
+    expect(normalizeUrl('https://example.com/article?')).toBe(
+      'https://example.com/article',
+    )
+    expect(normalizeUrl('https://example.com/a?#frag')).toBe(
+      'https://example.com/a#frag',
+    )
+    expect(normalizeUrl('https://example.com/a?b=1&a=%7E')).toBe(
+      'https://example.com/a?b=1&a=%7E',
+    )
+  })
+
   it('strips gclid', () => {
     const input = 'https://example.com/page?gclid=abc123&q=hello'
     expect(normalizeUrl(input)).toBe('https://example.com/page?q=hello')
