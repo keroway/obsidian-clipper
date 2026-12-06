@@ -85,6 +85,25 @@ describe('比較対象 URL の一意化 (#532)', () => {
     expect(report).toContain('| `@cf/x` | 2/2 |')
   })
 
+  it('クエリ値の末尾の疑問符は落とさず別件で残す (#650)', async () => {
+    const a = 'https://example.invalid/a?q=what'
+    const b = 'https://example.invalid/a?q=what?'
+    expect(uniqueUrls([a, b])).toEqual([a, b])
+    expect(uniqueUrls([b, a])).toEqual([b, a])
+    const fetchStub = vi.fn(async () => '本文')
+    const report = await buildReport([a, b], ['@cf/x'], {
+      fetchMarkdown: fetchStub,
+      runModel: async (model) => ({
+        model,
+        summary: '要約',
+        latencyMs: 1,
+        foreign: [],
+      }),
+    })
+    expect(fetchStub).toHaveBeenCalledTimes(2)
+    expect(report).toContain('| `@cf/x` | 2/2 |')
+  })
+
   it('パスやクエリが異なる URL は別件のまま扱う (#616)', () => {
     const urls = [
       'https://example.invalid/a#x',
