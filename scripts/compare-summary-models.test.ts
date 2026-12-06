@@ -844,6 +844,30 @@ describe('buildReport', () => {
     }
   })
 
+  it('単一行エラーの末尾の番号記号は引用に全文が残り「(空)」にならない (#632)', async () => {
+    const original = globalThis.fetch
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          success: false,
+          errors: [{ message: 'Unsupported model revision #' }],
+        }),
+        { status: 503 },
+      )) as unknown as typeof fetch
+    try {
+      const report = await buildReport(['https://example.com/a'], ['model-a'], {
+        fetchMarkdown: async () => '本文',
+        runModel: (model, md, title) =>
+          runModel('acc', 'tok', model, md, title),
+      })
+
+      expect(report).toContain('\n> http 503: Unsupported model revision #\n')
+      expect(report).not.toContain('> (空)')
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
   it.each([
     ['CR', '\r'],
     ['CRLF', '\r\n'],

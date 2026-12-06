@@ -535,7 +535,8 @@ async function buildReport(
               : '✅ 検査対象の文字混入なし'
       out.push(`### \`${model}\` — ${r.latencyMs}ms — ${flag}`)
       out.push('')
-      const detail = errorLines.length > 1 ? r.error : r.summary
+      // 単一行でも全文を引用に置く: 見出し末尾の `#` は閉じ記号として消えるため (#632)
+      const detail = kind === 'error' ? r.error : r.summary
       out.push(detail ? `> ${detail.replace(/\r\n|\r|\n/g, '\n> ')}` : '> (空)')
       out.push('')
     }
