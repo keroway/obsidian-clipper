@@ -47,7 +47,7 @@ The Worker accepts a URL from a shortcut, bookmarklet, or script; normalizes the
 - Also clip plain text/Markdown notes (JSON body) and images (`multipart/form-data`) through the same `POST /clip` endpoint (ADR 0011).
 - Store notes as Markdown with Dataview-friendly frontmatter: `created`, `updated`, `source`, `source_url`, `source_title`, `tags`, and `summary`.
 - Generate optional summaries with Workers AI by default, or Anthropic Claude Haiku 4.5 when configured. If Anthropic fails, the Worker falls back to Workers AI once.
-- Add tags from a hostname allowlist, and optionally generate up to three LLM-based tags when no manual tags are provided.
+- Add tags from a hostname allowlist, and optionally generate up to three LLM-based tags unless at least one valid manual tag remains after normalization (tags made only of symbols are dropped, so they do not suppress generation).
 - Extract article content through Jina Reader. With `JINA_API_KEY`, rate limits are relaxed. On 429 or 503 responses, the Worker retries and can fall back to Cloudflare Browser Rendering when configured.
 - Normalize URLs by removing common tracking parameters such as `utm_*`, `gclid`, and X/Twitter share parameters. `twitter.com` and `mobile.twitter.com` are normalized to `x.com`.
 - Use Bearer authentication with a shared secret stored as a Cloudflare secret.
@@ -409,7 +409,7 @@ Jina Reader and summary failures do not change the response to an error status f
 | `MAX_IMAGE_BYTES` | `"10485760"` | Maximum accepted image size in bytes for image clips (ADR 0011). |
 | `MAX_TEXT_CLIP_BYTES` | `"1048576"` | Maximum accepted size in bytes, shared by the text/markdown clip body and the title/note/selection/tags/url fields of URL and image clips (#176). |
 | `ENABLE_SUMMARY` | `"true"` | Enables summarization. |
-| `ENABLE_AUTO_TAGS` | `"false"` | Generates LLM tags when no manual tags are supplied. The legacy name `ENABLE_AUTO_TAG` is read only when `ENABLE_AUTO_TAGS` is unset. The bundled `wrangler.jsonc` sets `ENABLE_AUTO_TAGS`, so change that value rather than adding the legacy name. |
+| `ENABLE_AUTO_TAGS` | `"false"` | Generates LLM tags when the article body exceeds 200 characters and no valid manual tag remains after normalization (empty or symbol-only tags do not count). The legacy name `ENABLE_AUTO_TAG` is read only when `ENABLE_AUTO_TAGS` is unset. The bundled `wrangler.jsonc` sets `ENABLE_AUTO_TAGS`, so change that value rather than adding the legacy name. |
 | `AUTO_TAGS_ALLOWLIST` | `""` | Additional fixed hostname tags, for example `zenn.dev:zenn,github.com:github`. |
 | `SUMMARY_MODEL` | `"@cf/meta/llama-3.1-8b-instruct-fp8"` | Workers AI model. |
 | `SUMMARY_PROVIDER` | `"workers-ai"` | `"workers-ai"` or `"anthropic"`. |
@@ -417,7 +417,7 @@ Jina Reader and summary failures do not change the response to an error status f
 
 Tags are capped at **8 total**, including the fixed `clipped` tag. They are merged in this
 priority order before truncating: `clipped` → hostname allowlist tags → manual `tags` from the
-request → LLM-generated tags (only when no manual tags were supplied). If you pass many manual
+request → LLM-generated tags (only when no valid manual tag remains after normalization). If you pass many manual
 tags, later ones may be silently dropped once the cap is reached; the final list is echoed back
 in the `/clip` response as `tags` so you can check for truncation.
 
