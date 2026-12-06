@@ -1020,8 +1020,9 @@ describe('buildReport', () => {
     ['# \r\nOrdinary paragraph\r\n\r\n# Actual heading\r\n', 'Actual heading'],
     ['#  ##\nOrdinary paragraph\n# Actual heading', 'Actual heading'],
     ['#\nOrdinary paragraph', 'https://example.com/a'],
+    ['#   ###\n\n# Main title\nBody', 'Main title'],
   ])(
-    '空の見出しの次行を記事見出しにしない: %j (#581)',
+    '空の見出しの次行を記事見出しにしない: %j (#581, #642)',
     async (body, heading) => {
       const report = await buildReport(['https://example.com/a'], ['model-a'], {
         fetchMarkdown: async () => `Title:\nMarkdown Content:\n${body}`,
