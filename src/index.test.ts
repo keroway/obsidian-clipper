@@ -4116,6 +4116,32 @@ describe('POST /clip integration', () => {
     expect(content2).toContain('collision-article-two')
   })
 
+  it('saves a plain body of label lines ending with Markdown Content: (#627)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async (input: RequestInfo | URL) => {
+        if (input.toString().startsWith('https://r.jina.ai/')) {
+          return new Response('Status: ready\nMarkdown Content:\n', {
+            status: 200,
+          })
+        }
+        return new Response('Not Found', { status: 404 })
+      },
+    )
+    const res = await SELF.fetch('http://example.com/clip', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${env.SHARED_SECRET}`,
+      },
+      body: JSON.stringify({ url: 'https://example.com/plain-body-627' }),
+    })
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { path: string; fetchFailed?: boolean }
+    expect(json.fetchFailed).toBeFalsy()
+    const stored = await env.VAULT.get(json.path)
+    expect(await stored?.text()).toContain('Status: ready')
+  })
+
   it.each([
     [
       'LF',

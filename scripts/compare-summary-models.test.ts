@@ -876,6 +876,28 @@ describe('buildReport', () => {
     expect(report).toContain('## First Section')
   })
 
+  it('ラベル行だけのプレーン本文はモデルへの入力に渡る (#627)', async () => {
+    const original = globalThis.fetch
+    const text = 'Status: ready\nMarkdown Content:\n'
+    globalThis.fetch = (async () =>
+      new Response(text, { status: 200 })) as unknown as typeof fetch
+    const runStub = vi.fn(async (model: string) => okResult(model, '要約'))
+    try {
+      await buildReport(['https://example.com/a'], ['model-a'], {
+        fetchMarkdown,
+        runModel: runStub,
+      })
+    } finally {
+      globalThis.fetch = original
+    }
+
+    expect(runStub).toHaveBeenCalledWith(
+      'model-a',
+      expect.stringContaining('Status: ready'),
+      undefined,
+    )
+  })
+
   it.each([
     ['Release #', 'Release \\#'],
     ['Release ##', 'Release \\##'],
