@@ -146,8 +146,14 @@ function uniqueUrls(urls: string[]): string[] {
   const seen = new Map<string, string>()
   for (const u of urls) {
     // 直列化結果の `#` はフラグメントの開始だけに現れる。
-    // 末尾の空クエリ区切り `?` も normalizeUrl と同様に除く (#643)
-    const key = (parseHttpUrl(u)?.split('#')[0] ?? u).replace(/\?$/, '')
+    // 末尾の空クエリ区切り `?` は search が空のときだけ除く (#643)。
+    // `?q=what?` のように値の末尾が `?` のクエリは別 URL として残す (#650)。
+    const href = parseHttpUrl(u)
+    const noFragment = href?.split('#')[0] ?? u
+    const key =
+      href !== null && new URL(href).search === ''
+        ? noFragment.replace(/\?$/, '')
+        : noFragment
     if (!seen.has(key)) seen.set(key, u)
   }
   return [...seen.values()]
