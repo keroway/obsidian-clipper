@@ -5749,6 +5749,8 @@ describe('POST /clip - text/markdown clip', () => {
       { markdown: '```\n```\n# 後の見出し', title: '後の見出し' },
       { markdown: '````\n```\n````', title: '```' },
       { markdown: '```a``` は行内コード', title: '```a``` は行内コード' },
+      // コードブロック内でも記号だけの行はタイトルにしない。
+      { markdown: '```yaml\n---\nkey: value\n```', title: 'key: value' },
     ]
     for (const { markdown, title } of cases) {
       const res = await postJson({ markdown })
@@ -5760,7 +5762,7 @@ describe('POST /clip - text/markdown clip', () => {
       const content = await stored!.text()
       expect(content).toContain(`source_title: ${JSON.stringify(title)}\n`)
       // 保存する本文は原文のまま。
-      expect(content).toContain(markdown.replace(/^﻿/, '').split(/\r?\n/)[0])
+      expect(content).toContain(`## 本文\n${markdown}`)
     }
   })
 
