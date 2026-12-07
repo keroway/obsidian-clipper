@@ -38,6 +38,7 @@ Worker はショートカット、ブックマークレット、スクリプト�
 - [運用上のメモ](#運用上のメモ)
 - [既知の制約](#既知の制約)
 - [ロードマップ](#ロードマップ)
+- [観測性](#観測性)
 - [コントリビューション](#コントリビューション)
 - [ライセンス](#ライセンス)
 
@@ -558,9 +559,26 @@ install 時に age gate を使っています。
 実装メモと過去の TODO は [`HANDOFF.md`](./HANDOFF.md) と
 [`plans/`](./plans/) にあります。URL 重複検知、Anthropic 要約と
 Workers AI フォールバック、Browser Rendering フォールバック、自動タグ、
-失敗通知、Vitest テストは実装済みです。
+失敗通知、Vitest テスト、クリップの構造化イベント (下記) は実装済みです。
 
-残っている低優先度の候補は、Workers Logpush などによる観測性です。
+## 観測性
+
+認証を通った `POST /clip` は、1 件につき 1 行の構造化ログ (ADR 0012) を
+Workers Logs に出力します (`wrangler.jsonc` の `observability.enabled = true`)。
+フィールドは `event` (`clip`)、`kind` (`url`/`text`/`image`/`unknown`)、
+`outcome` (`saved`/`duplicate`/`error`)、`status`、`durationMs` です。
+URL クリップではさらに `host`、`fetchVia`、`fetchFailed`、`summaryFailed`、
+`tagsFailed`、`summaryFallback` / `tagsFallback` (Anthropic が失敗し、
+Workers AI へのフォールバックが成功した) が付きます。画像クリップでは
+`noteFailed` (埋め込みノートを書き込めなかった)、URL と画像のクリップでは
+`indexFailed` / `indexFailReason` が付きます。URL のパスとクエリ、タイトル、
+本文、タグ、認証情報はログに残しません。
+
+確認するには、Cloudflare ダッシュボード → Workers → obsidian-clipper →
+Observability を開き、`event = clip` で絞り込んで `outcome` や `fetchFailed`
+でグループ化します。ライブ表示は `bun run tail` です。Free プランのログ保持は
+3 日間だけなので、より長期の傾向を見る場合は別の ADR を書いて
+Analytics Engine を追加してください。
 
 機能追加は `docs/adr/` に ADR を書いてから着手する方針です。
 

@@ -38,6 +38,7 @@ The Worker accepts a URL from a shortcut, bookmarklet, or script; normalizes the
 - [Operational notes](#operational-notes)
 - [Known limitations](#known-limitations)
 - [Roadmap](#roadmap)
+- [Observability](#observability)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -571,8 +572,11 @@ Each authenticated `POST /clip` emits one structured log line (ADR 0012) to
 Workers Logs (`observability.enabled = true` in `wrangler.jsonc`). Fields:
 `event` (`clip`), `kind` (`url`/`text`/`image`/`unknown`), `outcome`
 (`saved`/`duplicate`/`error`), `status`, `durationMs`, and for URL clips `host`,
-`fetchVia`, `fetchFailed`, `summaryFailed`, `tagsFailed`, and (URL/image) `indexFailed` / `indexFailReason`. URL paths/queries,
-titles, bodies, tags and credentials are never logged.
+`fetchVia`, `fetchFailed`, `summaryFailed`, `tagsFailed`, `summaryFallback` /
+`tagsFallback` (Anthropic failed and the Workers AI fallback succeeded), for image
+clips `noteFailed` (the embed note could not be written), and (URL/image)
+`indexFailed` / `indexFailReason`. URL paths/queries, titles, bodies, tags and
+credentials are never logged.
 
 To check: Cloudflare dashboard → Workers → obsidian-clipper → Observability, then
 filter `event = clip` and group by `outcome` or `fetchFailed`. Live view:
