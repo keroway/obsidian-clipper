@@ -354,7 +354,7 @@ Saved with `source: web-clip` frontmatter, under `INBOX_FOLDER`.
 | --- | --- | --- | --- |
 | `markdown` | `string` | One of `markdown`/`text` | Markdown body, embedded as-is under `## 本文` (up to `MAX_TEXT_CLIP_BYTES`, default 1 MiB). |
 | `text` | `string` | One of `markdown`/`text` | Plain text body (used when `markdown` is absent or contains only whitespace and `text` has non-whitespace content; same size limit as `markdown`). |
-| `title` | `string` | No | Explicit title. Falls back to the first non-empty line, then the note (up to `MAX_TEXT_CLIP_BYTES`; #178). |
+| `title` | `string` | No | Explicit title. Falls back to the first non-empty line (for `markdown`, leading frontmatter, thematic breaks and code fence lines are skipped), then the note (up to `MAX_TEXT_CLIP_BYTES`; #178). |
 | `note` | `string` | No | User note. Saved as a `> [!note]` callout (up to `MAX_TEXT_CLIP_BYTES`; #178). |
 | `tags` | `string[]` | No | Additional tags merged with `clipped`. No host/LLM tags (no URL/article fetch). |
 
