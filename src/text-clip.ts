@@ -103,11 +103,40 @@ export async function saveTextClip(
     // 中身の無い ATX 見出し (`#`, `# ###`) はタイトルにせず次の行を使う (#603)。
     const isMarkdown = hasBodyText(payload.markdown)
     const emptyHeading = /^﻿? {0,3}#{1,6}(?:[ \t]+#+)?[ \t]*$/
+    // 記号だけの区切り線とコードフェンスの開始・終了行もタイトルにしない (#657)。
+    const thematicBreak = /^﻿? {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/
+    const codeFence = /^﻿? {0,3}(`{3,}(?=[^`]*$)|~{3,})(.*)$/
+    let openFence: string | undefined
+    let lines = s?.split(/\r\n|\r|\n/) ?? []
+    // 先頭の frontmatter は、閉じの --- がある場合だけ走査対象から外す (#657)。
+    // 本文は原文のまま保存する (ADR 0011)。
+    const delimiter = /^﻿?---[ \t]*$/
+    if (isMarkdown && delimiter.test(lines[0] ?? '')) {
+      const end = lines.findIndex((l, i) => i > 0 && delimiter.test(l))
+      if (end > 0) lines = lines.slice(end + 1)
+    }
     // 閉じ記号の除去と trim で空になる見出しも飛ばして次の候補を探す (#642)。
-    for (const rawLine of s?.split(/\r\n|\r|\n/) ?? []) {
+    for (const rawLine of lines) {
       if (rawLine.trim().length === 0) continue
-      if (isMarkdown && emptyHeading.test(rawLine)) continue
       const line = rawLine.trim()
+      if (isMarkdown) {
+        if (thematicBreak.test(rawLine)) continue
+        const [, marker, info] = rawLine.match(codeFence) ?? []
+        if (openFence) {
+          // 閉じフェンスは開始と同じ記号で同じ長さ以上、情報文字列なし。
+          if (marker?.startsWith(openFence) && !info?.trim()) {
+            openFence = undefined
+            continue
+          }
+          // コードブロック内の `#` は見出しではないので記号を保持する。
+          return line
+        }
+        if (marker) {
+          openFence = marker
+          continue
+        }
+        if (emptyHeading.test(rawLine)) continue
+      }
       // ATX 見出しの前に置けるのは半角スペース3個まで。4個以上やタブはコード行なので
       // 記号を保持する (CommonMark 4.2, #567)。先頭の BOM はインデントに数えない。
       // text はプレーンテキストなので、markdown を採用したときだけ見出しとみなす (#591)。
