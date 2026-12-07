@@ -29,7 +29,7 @@
     "wrangler": "^4.168.0"
   },
   "overrides": {
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "nanoid": "^6.0.2",
     "postcss": "^8.5.33",
     "source-map-js": "^1.2.4",
