@@ -59,6 +59,13 @@ export function describeFetchError(e: unknown): string {
   }
 }
 
+// `https://r.jina.ai/<URL>` の連結では `#` 以降が r.jina.ai 向け URL のフラグメントに
+// なり送信されない (RFC 9110 7.1)。ハッシュルートはルートページが返るので使えない (#664)。
+const isHashRoute = (url: string): boolean => {
+  const { hash } = new URL(url)
+  return hash.startsWith('#/') || hash.startsWith('#!')
+}
+
 const bodyTooLargeMessage = (maxBytes: number) =>
   `article body too large (> ${maxBytes} bytes)`
 
@@ -71,6 +78,9 @@ const bodyTooLargeMessage = (maxBytes: number) =>
  * で最終的に失敗したとき」だけ発火する。404 等の非リトライ対象ステータスで
  * break した場合はフォールバックしない (#110)。
  *
+ * 例外としてハッシュルート URL (`#/` / `#!`) は Jina を呼ばず、直接
+ * フォールバックする (#664)。
+ *
  * 応答本文は maxBytes (既定 MAX_TEXT_CLIP_BYTES 相当) を超えた時点で読み取りを
  * 打ち切り、{ md: '', err: 'article body too large ...' } を返す (#222)。
  * 上限超過はリトライもフォールバックもしない (別経路でも同じ本文が返るため)。
@@ -80,9 +90,10 @@ export async function fetchArticle(
   env: Bindings,
   maxBytes: number = DEFAULT_MAX_TEXT_CLIP_BYTES,
 ): Promise<FetchedArticle> {
-  let lastErr: string | undefined
-  let retryableFailure = false
-  for (let attempt = 0; attempt <= JINA_MAX_RETRIES; attempt++) {
+  const skipJina = isHashRoute(url)
+  let lastErr = skipJina ? 'jina unsupported hash route' : undefined
+  let retryableFailure = skipJina
+  for (let attempt = 0; !skipJina && attempt <= JINA_MAX_RETRIES; attempt++) {
     try {
       const headers: Record<string, string> = { Accept: 'text/plain' }
       if (env.JINA_API_KEY) {
@@ -158,7 +169,7 @@ export async function fetchArticle(
     }
   }
 
-  // ---- Browser Rendering フォールバック (429/503 の最終失敗時のみ) ----
+  // ---- Browser Rendering フォールバック (429/503 の最終失敗時とハッシュルート) ----
   // 受け入れ条件 (#34): フォールバックの成否は console.log で残す。
   if (
     retryableFailure &&

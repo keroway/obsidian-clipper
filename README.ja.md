@@ -279,6 +279,8 @@ bunx wrangler secret put CF_ACCOUNT_ID
 bunx wrangler secret put BROWSER_RENDERING_API_TOKEN
 ```
 
+ハッシュルート URL (フラグメントが `#/` または `#!` で始まるもの) は、フラグメントが Jina Reader に届かないため Jina には送りません。Browser Rendering を直接使い、未設定の場合は URL とメモだけを保存して取得失敗扱いにします。
+
 どちらかが未設定ならフォールバックは無効です。Browser Rendering は JavaScript 依存のページに有効な場合がありますが、レイテンシ増加と Cloudflare の利用料金に注意してください。取得経路は R2 オブジェクトの `customMetadata.via` に `jina`、`jina-retry`、`browser-rendering` のいずれかで記録されます。
 
 ### 8. デプロイする

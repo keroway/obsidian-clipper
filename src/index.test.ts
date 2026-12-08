@@ -2054,6 +2054,54 @@ describe('fetchArticle', () => {
     expect(r.title).toBeUndefined()
   })
 
+  // ハッシュルートは Jina にフラグメントが届かないので使わない (#664)
+  for (const url of [
+    'https://example.com/#/articles/1',
+    'https://example.com/#!/articles/2',
+  ]) {
+    it(`does not accept a Jina body for the hash route ${url} (#664)`, async () => {
+      const spy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(async () => new Response('Root page.'))
+
+      const r = await fetchArticle(url, jinaOnlyEnv)
+
+      expect(r).toEqual({ md: '', err: 'jina unsupported hash route' })
+      expect(spy).not.toHaveBeenCalled()
+    })
+
+    it(`sends the whole hash route ${url} to browser-rendering (#664)`, async () => {
+      const calls: Array<{ url: string; body: unknown }> = []
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        calls.push({ url: input.toString(), body: init?.body })
+        return new Response(
+          JSON.stringify({ success: true, result: 'Article.' }),
+        )
+      })
+
+      const r = await fetchArticle(url, brEnv)
+
+      expect(r).toEqual({ md: 'Article.', via: 'browser-rendering' })
+      expect(calls).toHaveLength(1)
+      expect(calls[0]?.url).toContain('/browser-rendering/markdown')
+      expect(JSON.parse(calls[0]?.body as string)).toEqual({ url })
+    })
+  }
+
+  it('keeps using Jina for an ordinary anchor URL (#664)', async () => {
+    const spy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => new Response('Body.'))
+
+    const r = await fetchArticle('https://example.com/a#section', brEnv)
+
+    expect(r.via).toBe('jina')
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(spy.mock.calls[0]?.[0]).toBe(
+      'https://r.jina.ai/https://example.com/a#section',
+    )
+  })
+
   const partialEnvs: Array<[string, Bindings]> = [
     ['only CF_ACCOUNT_ID', { CF_ACCOUNT_ID: 'acc-123' } as Bindings],
     [
