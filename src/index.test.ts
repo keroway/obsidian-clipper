@@ -7012,6 +7012,32 @@ describe('POST /clip - image clip', () => {
     }
   })
 
+  it('image パートが複数ある multipart は何も保存せず 400 を返す (#665)', async () => {
+    const putSpy = vi.spyOn(env.VAULT, 'put')
+    const form = new FormData()
+    for (const [name, seed] of [
+      ['first-665.png', 65],
+      ['second-665.png', 66],
+    ] as const) {
+      form.append(
+        'image',
+        new File([pngBytes(seed)], name, { type: 'image/png' }),
+      )
+    }
+    const res = await SELF.fetch('http://example.com/clip', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.SHARED_SECRET}` },
+      body: form,
+    })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({
+      ok: false,
+      error: 'only one image file is allowed',
+    })
+    expect(putSpy).not.toHaveBeenCalled()
+    putSpy.mockRestore()
+  })
+
   it('tags の要素数が上限を超える multipart は画像 PUT 前に 413 を返す (#274)', async () => {
     const putSpy = vi.spyOn(env.VAULT, 'put')
     const tooMany = Array.from(
