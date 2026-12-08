@@ -18,8 +18,8 @@ export type TextClipBody = {
 }
 
 // `droppedTags` は「tags に不正な値が含まれていて捨てた」ことを示す (#75)。
-// `droppedFields` は title/note/selection/markdown/text のうち、非文字列値が
-// 来て silent に undefined へ落とされたフィールド名の一覧 (#209)。
+// `droppedFields` は url/title/note/selection/markdown/text のうち、非文字列値が
+// 来て捨てられたフィールド名の一覧 (#209, url はテキストクリップのみ #666)。
 // 正規化して処理を続けるが、黙って捨てると送信側は気づけないため呼び出し側で
 // 警告できるようにする。
 export type ClassifiedJsonBody =
@@ -133,6 +133,9 @@ export function classifyJsonBody(body: unknown): ClassifiedJsonBody | null {
     (isNonEmptyString(b.markdown) || isNonEmptyString(b.text)) &&
     (hasBodyText(b.markdown) || hasBodyText(b.text) || hasBodyText(b.note))
   ) {
+    // テキストクリップは url を使わないので、非文字列の url は通知対象にする (#666)。
+    // 空文字列は「url なし」として通知しない。
+    optionalString(b.url, 'url', droppedFields)
     return {
       kind: 'text',
       body: {
