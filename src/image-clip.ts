@@ -69,6 +69,10 @@ const WIKILINK_SPECIAL_RE = /[#^|[\]]/
 // workers-types の FormData#get() は string | null 固定で File を表現できないため、
 // 実行時に string でないことを確認した上で File として扱う。
 function parseImageFile(form: FormData): File {
+  // 先頭だけを保存して残りを黙って捨てないよう、複数の image パートは拒否する (#665)。
+  if (form.getAll('image').length > 1) {
+    throw new HTTPException(400, { message: 'only one image file is allowed' })
+  }
   const rawImage = form.get('image')
   if (!rawImage || typeof rawImage === 'string') {
     throw new HTTPException(400, { message: 'image file is required' })
