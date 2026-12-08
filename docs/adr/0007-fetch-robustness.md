@@ -51,6 +51,16 @@ Cloudflare Browser Rendering の `POST /markdown` エンドポイントにフォ
    合算で実行時間制限に当たりうる。429/503 のみ・最大 2 回・各リクエストに
    `AbortController` タイムアウトを課す。
 
+### 追記: ハッシュルート URL (#664)
+
+フラグメントが `#/` または `#!` で始まる URL は Jina を呼ばない。
+`https://r.jina.ai/<URL>` の連結では `#` 以降が r.jina.ai 向け URL のフラグメントになり
+送信されない (RFC 9110 7.1) ため、ルートページの本文が成功扱いで保存されてしまう。
+Browser Rendering が設定されていれば 429/503 の有無に関係なく直接使い (URL は JSON 本文で
+渡るので `#` 以降も届く)、未設定なら `jina unsupported hash route` の取得失敗にする。
+通常のアンカー (`#section`) は従来どおり。Browser Rendering が実際にハッシュルートを
+描画できるかは未確認。
+
 ## Consequences
 
 - 取得成功率が上がり、本文空ノートが減る。一方で失敗時は最大

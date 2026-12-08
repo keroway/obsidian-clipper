@@ -279,6 +279,8 @@ bunx wrangler secret put CF_ACCOUNT_ID
 bunx wrangler secret put BROWSER_RENDERING_API_TOKEN
 ```
 
+Hash-route URLs (a fragment starting with `#/` or `#!`) are not sent to Jina Reader, because the fragment would never reach it. The Worker uses Browser Rendering directly for them; without it, the clip is saved with only the URL and your note, and marked as a fetch failure.
+
 If either secret is missing, the fallback is disabled. Browser Rendering can improve extraction for JavaScript-heavy pages, but it adds latency and may incur Cloudflare usage costs. The selected fetch path is recorded in R2 object `customMetadata.via` as `jina`, `jina-retry`, or `browser-rendering`.
 
 ### 8. Deploy
