@@ -834,6 +834,24 @@ describe('classifyJsonBody', () => {
     expect(result?.droppedTags).toBe(true)
   })
 
+  it('テキストクリップで非文字列の url は droppedFields に積む (#666)', () => {
+    for (const url of [['https://example.com/a'], 123, { a: 1 }, false]) {
+      const result = classifyJsonBody({ url, text: 'shared text' })
+
+      expect(result?.kind).toBe('text')
+      expect(result?.droppedFields).toEqual(['url'])
+    }
+  })
+
+  it('テキストクリップで url が空文字列 / null / 未指定なら droppedFields を立てない (#666)', () => {
+    for (const extra of [{ url: '' }, { url: null }, {}]) {
+      const result = classifyJsonBody({ ...extra, text: 'shared text' })
+
+      expect(result?.kind).toBe('text')
+      expect(result?.droppedFields).toEqual([])
+    }
+  })
+
   it('classifies as text when markdown is provided without url', () => {
     const result = classifyJsonBody({ markdown: '# hi' })
     expect(result?.kind).toBe('text')
@@ -5541,6 +5559,52 @@ describe('POST /clip - auto tagging', () => {
         expect(b).not.toContain('TEST_SECRET')
         expect(b).not.toContain('user:pw')
         expect(b).not.toContain('dropped-fields-notify-1')
+      }
+    } finally {
+      testEnv.NOTIFY_WEBHOOK_URL = original
+      warnSpy.mockRestore()
+    }
+  })
+
+  /// テキストクリップに非文字列の url が混ざると、url はノートに残らないので
+  /// webhook へフィールド名を通知する。値は送らない (#666)。
+  it('notifies the webhook when a non-string url is dropped from a text clip', async () => {
+    const testEnv = env as typeof env & { NOTIFY_WEBHOOK_URL?: string }
+    const original = testEnv.NOTIFY_WEBHOOK_URL
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const notified: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (input.toString().startsWith('https://webhook.test/')) {
+        notified.push(String((init as RequestInit | undefined)?.body ?? ''))
+        return new Response('ok', { status: 200 })
+      }
+      return new Response('upstream error', { status: 500 })
+    })
+
+    testEnv.NOTIFY_WEBHOOK_URL = 'https://webhook.test/notify'
+    try {
+      const res = await SELF.fetch('http://example.com/clip', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${env.SHARED_SECRET}`,
+        },
+        body: JSON.stringify({
+          url: ['https://dropped-url-value.example/a'],
+          text: 'shared text 666',
+        }),
+      })
+      expect(((await res.json()) as { ok: boolean }).ok).toBe(true)
+      const dropped = notified.filter(
+        (b) => b.includes('url') && b.includes('不正な値'),
+      )
+      expect(
+        dropped.length > 0,
+        `droppedFields の通知が飛んでいない: ${JSON.stringify(notified)}`,
+      ).toBe(true)
+      for (const b of notified) {
+        expect(b).not.toContain('dropped-url-value')
       }
     } finally {
       testEnv.NOTIFY_WEBHOOK_URL = original
