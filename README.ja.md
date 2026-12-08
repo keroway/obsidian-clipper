@@ -393,7 +393,7 @@ JSON リクエストボディ全体の上限は `36 × MAX_TEXT_CLIP_BYTES + 64 
 | ステータス | 内容 |
 | --- | --- |
 | `200` | 成功 JSON または重複 JSON |
-| `400` | `{ ok: false, error: 'invalid JSON body' \| 'url, or markdown/text is required' \| 'invalid url' \| 'invalid multipart body' \| 'image file is required' \| 'Bad Request' }`（`'Bad Request'` は `Authorization` ヘッダーの形式不正） |
+| `400` | `{ ok: false, error: 'invalid JSON body' \| 'url, or markdown/text is required' \| 'invalid url' \| 'invalid multipart body' \| 'invalid UTF-8 in multipart field' \| 'image file is required' \| 'attachments folder contains characters not allowed in wiki links (# ^ \| [ ])' \| 'Bad Request' }`（`'Bad Request'` は `Authorization` ヘッダーの形式不正） |
 | `401` | `{ ok: false, error: 'Unauthorized' }` |
 | `413` | `{ ok: false, error: 'image too large' \| 'text clip too large' \| 'title too large' \| 'note too large' \| 'selection too large' \| 'url too large' \| 'tags too large' \| 'too many tags' \| 'request body too large' }` |
 | `415` | `{ ok: false, error: 'unsupported image type' }` |
@@ -409,7 +409,7 @@ Jina Reader や要約の失敗は、URL クリップにおいてもエラース�
 | --- | --- | --- |
 | `VAULT_PREFIX` | `""` | R2 上の Vault prefix。先頭スラッシュは除去され、末尾スラッシュが無ければ自動で補完されます。 |
 | `INBOX_FOLDER` | `"Inbox"` | Vault ルートからの保存先フォルダ。 |
-| `ATTACHMENTS_FOLDER` | `"Attachments"` | 画像クリップの保存先フォルダ。Vault ルートからの相対パス (ADR 0011)。 |
+| `ATTACHMENTS_FOLDER` | `"Attachments"` | 画像クリップの保存先フォルダ。Vault ルートからの相対パス (ADR 0011)。埋め込みノートを作る場合、パスに `#` `^` `\|` `[` `]` は使えません (`400` を返します。重複画像では保存済み画像のパスを検査します)。 |
 | `MAX_IMAGE_BYTES` | `"10485760"` | 画像クリップで許可する最大バイト数 (ADR 0011)。 |
 | `MAX_TEXT_CLIP_BYTES` | `"1048576"` | 許可する最大バイト数。テキスト/Markdown クリップの本文と、URL・画像クリップの title/note/selection/tags/url フィールドに共通で適用される (#176)。 |
 | `ENABLE_SUMMARY` | `"true"` | 要約を有効にします。 |

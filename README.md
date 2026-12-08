@@ -390,7 +390,7 @@ If the same image bytes are re-posted and `embed` is `1` or any of `title`/`note
 | Status | Body |
 | --- | --- |
 | `200` | Success JSON or duplicate JSON |
-| `400` | `{ ok: false, error: 'invalid JSON body' \| 'url, or markdown/text is required' \| 'invalid url' \| 'invalid multipart body' \| 'image file is required' \| 'Bad Request' }` (`'Bad Request'` means a malformed `Authorization` header) |
+| `400` | `{ ok: false, error: 'invalid JSON body' \| 'url, or markdown/text is required' \| 'invalid url' \| 'invalid multipart body' \| 'invalid UTF-8 in multipart field' \| 'image file is required' \| 'attachments folder contains characters not allowed in wiki links (# ^ \| [ ])' \| 'Bad Request' }` (`'Bad Request'` means a malformed `Authorization` header) |
 | `401` | `{ ok: false, error: 'Unauthorized' }` |
 | `413` | `{ ok: false, error: 'image too large' \| 'text clip too large' \| 'title too large' \| 'note too large' \| 'selection too large' \| 'url too large' \| 'tags too large' \| 'too many tags' \| 'request body too large' }` |
 | `415` | `{ ok: false, error: 'unsupported image type' }` |
@@ -406,7 +406,7 @@ Jina Reader and summary failures do not change the response to an error status f
 | --- | --- | --- |
 | `VAULT_PREFIX` | `""` | Prefix for the vault in R2. Empty or ending with `/` (a missing trailing `/` is added automatically). |
 | `INBOX_FOLDER` | `"Inbox"` | Destination folder relative to the vault root. |
-| `ATTACHMENTS_FOLDER` | `"Attachments"` | Destination folder for image clips, relative to the vault root (ADR 0011). |
+| `ATTACHMENTS_FOLDER` | `"Attachments"` | Destination folder for image clips, relative to the vault root (ADR 0011). If an embed note is requested, the path cannot contain `#` `^` `\|` `[` `]` (returns `400`; for a duplicate image, the existing image's saved path is checked). |
 | `MAX_IMAGE_BYTES` | `"10485760"` | Maximum accepted image size in bytes for image clips (ADR 0011). |
 | `MAX_TEXT_CLIP_BYTES` | `"1048576"` | Maximum accepted size in bytes, shared by the text/markdown clip body and the title/note/selection/tags/url fields of URL and image clips (#176). |
 | `ENABLE_SUMMARY` | `"true"` | Enables summarization. |
