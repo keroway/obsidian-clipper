@@ -44,6 +44,8 @@ export function normalizeTag(input: string): string {
     .replace(/[\p{Me}\p{Variation_Selector}]/gu, '')
     // 文字・数字は言語を問わず残し、記号・絵文字は付随する結合文字ごと落とす (#676)。
     .replace(/[^\p{L}\p{M}\p{N}・_-]\p{M}*/gu, '')
+    // 除去で隣り合った基底文字と結合文字を合成し直す。
+    .normalize('NFC')
     // 基底文字の無い結合文字は捨てる。
     .replace(/(?<![\p{L}\p{M}\p{N}])\p{M}+/gu, '')
     .replace(/-{2,}/g, '-')

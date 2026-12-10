@@ -1651,6 +1651,10 @@ describe('normalizeTag', () => {
     expect(normalizeTag(input)).toBe(expected)
   })
 
+  it('recomposes characters after removing a variation selector', () => {
+    expect(normalizeTag('a️́')).toBe('á')
+  })
+
   it('does not split a surrogate pair when truncating', () => {
     expect(normalizeTag(`${'a'.repeat(59)}𠮷`)).toBe('a'.repeat(59))
     expect(normalizeTag(`${'a'.repeat(58)}𠮷b`)).toBe(`${'a'.repeat(58)}𠮷`)
