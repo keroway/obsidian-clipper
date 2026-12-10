@@ -22,18 +22,22 @@ export type TextClipBody = {
 // 来て捨てられたフィールド名の一覧 (#209, url はテキストクリップのみ #666)。
 // 正規化して処理を続けるが、黙って捨てると送信側は気づけないため呼び出し側で
 // 警告できるようにする。
+// `unusedFields` は判定された種別が使わないのに非空文字列が来て、保存されないフィールド名の一覧
+// (URL クリップの markdown/text、テキストクリップの selection, #671)。
 export type ClassifiedJsonBody =
   | {
       kind: 'url'
       body: UrlClipBody
       droppedTags: boolean
       droppedFields: string[]
+      unusedFields: string[]
     }
   | {
       kind: 'text'
       body: TextClipBody
       droppedTags: boolean
       droppedFields: string[]
+      unusedFields: string[]
     }
 
 // Content-Type ヘッダから multipart か json かを判定する。
@@ -100,6 +104,14 @@ function normalizeTags(v: unknown): { tags: string[]; dropped: boolean } {
   return { tags, dropped: tags.length !== v.length }
 }
 
+// 指定したフィールドのうち、非空文字列を持つ (= 内容があるのに使われない) ものの名前を返す。
+function unusedStringFields(
+  b: Record<string, unknown>,
+  fieldNames: string[],
+): string[] {
+  return fieldNames.filter((name) => isNonEmptyString(b[name]))
+}
+
 // パース済み JSON ボディを url クリップ / テキストクリップに分類する。
 // どちらにも該当しなければ null (呼び出し側で 400 にする)。
 //
@@ -124,6 +136,7 @@ export function classifyJsonBody(body: unknown): ClassifiedJsonBody | null {
       },
       droppedTags: dropped,
       droppedFields,
+      unusedFields: unusedStringFields(b, ['markdown', 'text']),
     }
   }
   // 空白だけの markdown/text は、空白でない note がある場合に限り text クリップとして
@@ -147,6 +160,7 @@ export function classifyJsonBody(body: unknown): ClassifiedJsonBody | null {
       },
       droppedTags: dropped,
       droppedFields,
+      unusedFields: unusedStringFields(b, ['selection']),
     }
   }
   return null

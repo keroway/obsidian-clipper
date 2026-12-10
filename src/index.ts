@@ -205,6 +205,22 @@ app.post('/clip', async (c) => {
       )
     }
   }
+  if (classified.unusedFields.length > 0) {
+    // 内容のある文字列でも、判定された種別が使わないフィールドは保存されない (#671)。
+    const target = warningTarget(classified)
+    const fields = classified.unusedFields.join(', ')
+    console.warn(
+      `clip: ${fields} はこのクリップ種別では使わないため保存しませんでした`,
+    )
+    if (c.env.NOTIFY_WEBHOOK_URL) {
+      c.executionCtx.waitUntil(
+        notifyWebhook(
+          c.env.NOTIFY_WEBHOOK_URL,
+          `[obsidian-clipper] ${fields} はこのクリップ種別では使わないため保存しませんでした: ${target}`,
+        ),
+      )
+    }
+  }
   return classified.kind === 'url'
     ? await handleUrlClip(c, classified.body)
     : await handleTextClip(c, classified.body)

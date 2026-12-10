@@ -852,6 +852,38 @@ describe('classifyJsonBody', () => {
     }
   })
 
+  it('URL クリップで使わない markdown / text は unusedFields に積む (#671)', () => {
+    const result = classifyJsonBody({
+      url: 'https://example.com/a',
+      markdown: 'MY BODY',
+      text: 'T',
+    })
+
+    expect(result?.kind).toBe('url')
+    expect(result?.unusedFields).toEqual(['markdown', 'text'])
+  })
+
+  it('テキストクリップで使わない selection は unusedFields に積む (#671)', () => {
+    const result = classifyJsonBody({ text: 'hello', selection: 'QUOTE' })
+
+    expect(result?.kind).toBe('text')
+    expect(result?.unusedFields).toEqual(['selection'])
+  })
+
+  it('使わないフィールドが空文字列 / null / 未指定なら unusedFields を立てない (#671)', () => {
+    for (const empty of ['', null, undefined]) {
+      const url = classifyJsonBody({
+        url: 'https://example.com/a',
+        markdown: empty,
+        text: empty,
+      })
+      const text = classifyJsonBody({ text: 'hello', selection: empty })
+
+      expect(url?.unusedFields).toEqual([])
+      expect(text?.unusedFields).toEqual([])
+    }
+  })
+
   it('classifies as text when markdown is provided without url', () => {
     const result = classifyJsonBody({ markdown: '# hi' })
     expect(result?.kind).toBe('text')
@@ -5605,6 +5637,51 @@ describe('POST /clip - auto tagging', () => {
       ).toBe(true)
       for (const b of notified) {
         expect(b).not.toContain('dropped-url-value')
+      }
+    } finally {
+      testEnv.NOTIFY_WEBHOOK_URL = original
+      warnSpy.mockRestore()
+    }
+  })
+
+  /// 内容のある文字列が種別の都合で保存されないときは、フィールド名だけを通知する (#671)。
+  it('notifies the webhook when a text clip discards selection', async () => {
+    const testEnv = env as typeof env & { NOTIFY_WEBHOOK_URL?: string }
+    const original = testEnv.NOTIFY_WEBHOOK_URL
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const notified: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (input.toString().startsWith('https://webhook.test/')) {
+        notified.push(String((init as RequestInit | undefined)?.body ?? ''))
+        return new Response('ok', { status: 200 })
+      }
+      return new Response('upstream error', { status: 500 })
+    })
+
+    testEnv.NOTIFY_WEBHOOK_URL = 'https://webhook.test/notify'
+    try {
+      const res = await SELF.fetch('http://example.com/clip', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${env.SHARED_SECRET}`,
+        },
+        body: JSON.stringify({
+          text: 'shared text 671',
+          selection: 'discarded-selection-value',
+        }),
+      })
+      expect(((await res.json()) as { ok: boolean }).ok).toBe(true)
+      const unused = notified.filter(
+        (b) => b.includes('selection') && b.includes('使わないため'),
+      )
+      expect(
+        unused.length > 0,
+        `unusedFields の通知が飛んでいない: ${JSON.stringify(notified)}`,
+      ).toBe(true)
+      for (const b of notified) {
+        expect(b).not.toContain('discarded-selection-value')
       }
     } finally {
       testEnv.NOTIFY_WEBHOOK_URL = original
