@@ -1625,6 +1625,37 @@ describe('normalizeTag', () => {
     expect(normalizeTag('***')).toBe('')
   })
 
+  /// #676: 許可範囲外の文字が 1 文字ずつ黙って削除され、佐々木が佐木になっていた。
+  it.each([
+    ['佐々木', '佐々木'],
+    ['人々', '人々'],
+    ['𠮷野家', '𠮷野家'],
+    ['山﨑', '山﨑'],
+    ['café', 'café'],
+    ['ＡＩ', 'ai'],
+    ['ﾒﾓ', 'メモ'],
+    ['ア・イ', 'ア・イ'],
+    ['हिन्दी', 'हिन्दी'],
+  ])('keeps letters of any script: %s', (input, expected) => {
+    expect(normalizeTag(input)).toBe(expected)
+  })
+
+  it.each([
+    ['❤️', ''],
+    ['a❤️', 'a'],
+    ['1️⃣', '1'],
+    ['葛\u{E0100}', '葛'],
+    ['´', ''],
+    ['a-́b', 'a-b'],
+  ])('strips emoji and orphan marks: %j', (input, expected) => {
+    expect(normalizeTag(input)).toBe(expected)
+  })
+
+  it('does not split a surrogate pair when truncating', () => {
+    expect(normalizeTag(`${'a'.repeat(59)}𠮷`)).toBe('a'.repeat(59))
+    expect(normalizeTag(`${'a'.repeat(58)}𠮷b`)).toBe(`${'a'.repeat(58)}𠮷`)
+  })
+
   /// #180: tags 配列の各要素にはサイズ上限が無く、frontmatter に巨大な値が
   /// そのまま書き込まれていた。正規化後の長さを 60 文字に切り詰める。
   it('truncates normalized output at 60 characters', () => {

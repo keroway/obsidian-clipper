@@ -33,14 +33,19 @@ const DEFAULT_HOST_TAG_RULES: ReadonlyArray<[string, string]> = [
 // 戻り値が空文字なら呼び出し側で捨てる。
 export function normalizeTag(input: string): string {
   if (input.length > MAX_TAG_INPUT_LENGTH) return ''
-  // 文字種の絞り込み前に NFC へ統一する (濁点が結合文字に分解された NFD 入力を
-  // 合成形と同じタグとして扱う, #478)。
+  // 文字種の絞り込み前に NFKC へ統一する。NFD 入力を合成形と同じタグにし (#478)、
+  // 全角英数字・半角カナも通常の表記に揃える (#676)。
   const collapsed = input
-    .normalize('NFC')
+    .normalize('NFKC')
     .trim()
     .toLowerCase()
     .replace(/\s+/g, '-')
-    .replace(/[^a-z0-9\u3040-\u30ff\u3400-\u9fff_-]/g, '')
+    // 異体字セレクタと囲み記号は結合文字 (\p{M}) だが、残すと不可視の差分になる。
+    .replace(/[\p{Me}\p{Variation_Selector}]/gu, '')
+    // 文字・数字は言語を問わず残し、記号・絵文字は付随する結合文字ごと落とす (#676)。
+    .replace(/[^\p{L}\p{M}\p{N}・_-]\p{M}*/gu, '')
+    // 基底文字の無い結合文字は捨てる。
+    .replace(/(?<![\p{L}\p{M}\p{N}])\p{M}+/gu, '')
     .replace(/-{2,}/g, '-')
   // 先頭/末尾の - と _ を除去。正規表現の末尾アンカー繰り返し (ReDoS) を避けるため
   // 文字単位でトリムする。
@@ -62,6 +67,8 @@ export function normalizeTag(input: string): string {
   if (trimmed.length <= MAX_TAG_LENGTH) return trimmed
   // 長さ上限で切り詰めた末尾に - / _ が残る場合は、それも取り除く。
   let cut = MAX_TAG_LENGTH
+  // サロゲートペア (𠮷 等) の途中では切らない (#676)。
+  if ((trimmed.codePointAt(cut - 1) ?? 0) > 0xffff) cut--
   while (cut > 0 && (trimmed[cut - 1] === '-' || trimmed[cut - 1] === '_')) {
     cut--
   }
