@@ -34,7 +34,8 @@ degrade する。**
    (`unique(['clipped', ...])`) は変更しない (二重付与は `unique` が吸収)。
 2. **正規化 `normalizeTag`**: trim → 小文字化 → 空白をハイフン → Obsidian/Dataview で
    扱いにくい文字を除去 → 空なら捨てる。タグはファイル名には使わないが、安全文字に
-   寄せる。
+   寄せる。#676 以降は NFKC で揃えたうえで、言語を問わず文字・結合文字・数字
+   (`\p{L}` `\p{M}` `\p{N}`) と `_` `-` `・` を残し、記号と絵文字を除去する。
 3. **allowlist `HOST_TAG_RULES`**: ホスト名サフィックス → 固定タグ
    (例: `zenn.dev` → `zenn`, `hatenablog.com` → `hatena`, `x.com` → `x`)。
    `hostname()` を流用して照合。LLM 不要で確実なため最優先で付与。
