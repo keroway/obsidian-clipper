@@ -349,6 +349,8 @@ Any request whose `Content-Type` does not start with `multipart/form-data` is re
 
 The whole JSON request body is capped at `36 × MAX_TEXT_CLIP_BYTES + 64 KiB` (6 fields × up to 6x expansion from `\uXXXX` escapes; a pre-parse limit) and rejected with `413` while reading, even without `Content-Length` (#237, #337). Each parsed field is still limited to `MAX_TEXT_CLIP_BYTES`.
 
+When `url` is a non-empty string, the request is a URL clip and any `markdown` / `text` sent along with it is not saved. A non-empty string in either one is reported with a `console.warn` log and, when `NOTIFY_WEBHOOK_URL` is set, a webhook notification (field names only; #671).
+
 Saved with `source: web-clip` frontmatter, under `INBOX_FOLDER`.
 
 #### Text/Markdown clip (`Content-Type: application/json`, `url` absent)
@@ -366,6 +368,8 @@ Body selection and acceptance rules:
 - A `markdown` with non-whitespace content is used first; otherwise a `text` with non-whitespace content is used.
 - At least one of `markdown`/`text` must be a non-empty string. Sending only `note`, or `note` with empty-string `markdown`/`text`, returns `400`.
 - If neither has non-whitespace content, the request is accepted only when `note` has non-whitespace content (a memo-only clip, e.g. `{"text": " ", "note": "memo"}`). Otherwise it returns `400`.
+
+`selection` is only used by URL clips and is not saved here. A non-empty string is reported with a `console.warn` log and, when `NOTIFY_WEBHOOK_URL` is set, a webhook notification (field name only; #671).
 
 Saved with `source: text-clip` frontmatter (no `source_url`), under `INBOX_FOLDER`. No summarization, auto-tagging, or URL-based duplicate detection.
 

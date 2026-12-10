@@ -349,6 +349,8 @@ Worker は `Content-Type` とボディの内容によって 3 種類の入力 (A
 
 JSON リクエストボディ全体の上限は `36 × MAX_TEXT_CLIP_BYTES + 64 KiB` (6 フィールド × `\uXXXX` エスケープによる最大 6 倍の膨張を見込んだ受信前の上限) で、`Content-Length` が無くても読み取り中に `413` で拒否されます (#237, #337)。解析後の各フィールドには引き続き `MAX_TEXT_CLIP_BYTES` が適用されます。
 
+`url` が空でない文字列なら URL クリップになり、併せて送った `markdown` / `text` は保存されません。どちらかが空でない文字列の場合は `console.warn` を出し、`NOTIFY_WEBHOOK_URL` を設定していれば Webhook でも通知します (フィールド名のみ; #671)。
+
 `source: web-clip` frontmatter で `INBOX_FOLDER` 配下に保存されます。
 
 #### テキスト/Markdown クリップ (`Content-Type: application/json`、`url` なし)
@@ -366,6 +368,8 @@ JSON リクエストボディ全体の上限は `36 × MAX_TEXT_CLIP_BYTES + 64 
 - 空白以外の内容がある `markdown` を最優先し、無ければ空白以外の内容がある `text` を使います。
 - `markdown`/`text` の少なくとも一方は空でない文字列である必要があります。`note` だけを送る場合や、`markdown`/`text` が空文字列で `note` がある場合は `400` です。
 - どちらにも空白以外の内容が無い場合は、`note` に空白以外の内容があるときだけ受理します (メモのみのクリップ。例: `{"text": " ", "note": "メモ"}`)。それ以外は `400` です。
+
+`selection` は URL クリップ専用で、ここでは保存されません。空でない文字列を送ると `console.warn` を出し、`NOTIFY_WEBHOOK_URL` を設定していれば Webhook でも通知します (フィールド名のみ; #671)。
 
 `source: text-clip` frontmatter (`source_url` なし) で `INBOX_FOLDER` 配下に保存されます。
 要約・自動タグ・URL ベースの重複検知は行われません。
