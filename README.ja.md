@@ -380,6 +380,8 @@ JSON リクエストボディ全体の上限は `36 × MAX_TEXT_CLIP_BYTES + 64 
 | `tags` | テキストフィールド | いいえ | 埋め込みノート (任意) 用のカンマ区切りタグ。 |
 | `embed` | テキストフィールド | いいえ | `1` を指定 (または `title`/`note`/`tags` のいずれかを指定) すると、画像を `![[...]]` で埋め込んだノートも `INBOX_FOLDER` に生成します。既定では省略され、画像のみ保存されます。 |
 
+どのフィールドも 1 個までです。同名のパートを複数送ると、何も保存せず `400` を返します。
+
 埋め込みノートを生成した場合、レスポンスには `tags` (上限適用後にノートへ保存した最終リスト) も含まれます。テキストクリップのレスポンスにも常に `tags` が含まれます。
 
 画像は保存できたが埋め込みノートの PUT に失敗した場合、500 ではなく部分成功として `{ ok: true, path, bytes, embedded: false, noteFailed: true }` を返します (保存済み画像の `path` は返り、`notePath` は含まれず、`NOTIFY_WEBHOOK_URL` が設定されていれば失敗通知を送ります)。同じ画像を埋め込み指定付きで再送すると、重複経路でノートが作成されます。その重複経路でもノートの PUT が失敗した場合は、同様に 500 ではなく `{ ok: false, duplicate: true, path, embedded: false, noteFailed: true }` を返し、同じ Webhook 通知を送ります。
@@ -395,7 +397,7 @@ JSON リクエストボディ全体の上限は `36 × MAX_TEXT_CLIP_BYTES + 64 
 | ステータス | 内容 |
 | --- | --- |
 | `200` | 成功 JSON または重複 JSON |
-| `400` | `{ ok: false, error: 'invalid JSON body' \| 'url, or markdown/text is required' \| 'invalid url' \| 'invalid multipart body' \| 'invalid UTF-8 in multipart field' \| 'image file is required' \| 'only one image file is allowed' \| 'attachments folder contains characters not allowed in wiki links (# ^ \| [ ])' \| 'Bad Request' }`（`'Bad Request'` は `Authorization` ヘッダーの形式不正） |
+| `400` | `{ ok: false, error: 'invalid JSON body' \| 'url, or markdown/text is required' \| 'invalid url' \| 'invalid multipart body' \| 'invalid UTF-8 in multipart field' \| 'image file is required' \| 'only one image file is allowed' \| 'only one embed field is allowed' \| 'only one title field is allowed' \| 'only one note field is allowed' \| 'only one tags field is allowed' \| 'attachments folder contains characters not allowed in wiki links (# ^ \| [ ])' \| 'Bad Request' }`（`'Bad Request'` は `Authorization` ヘッダーの形式不正） |
 | `401` | `{ ok: false, error: 'Unauthorized' }` |
 | `413` | `{ ok: false, error: 'image too large' \| 'text clip too large' \| 'title too large' \| 'note too large' \| 'selection too large' \| 'url too large' \| 'tags too large' \| 'too many tags' \| 'request body too large' }` |
 | `415` | `{ ok: false, error: 'unsupported image type' }` |
