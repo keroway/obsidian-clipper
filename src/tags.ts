@@ -94,25 +94,41 @@ function toAsciiHost(host: string): string {
   }
 }
 
+// ASCII 化後のホスト名。ドット区切りのラベル列と末尾ドット 1 個だけを許す。
+const HOSTNAME_RE = /^[a-z0-9_-]+(\.[a-z0-9_-]+)*\.?$/
+
 // AUTO_TAGS_ALLOWLIST ('zenn.dev:zenn,github.com:github' 形式) をパースし、
 // 既定ルールにマージした [suffix, tag] 一覧を返す。
-// 同一 suffix+tag の重複は除去。不正なエントリ (コロン欠落等) は無視。
+// 同一 suffix+tag の重複は除去。不正なエントリ (コロン欠落等) は無視し、
+// まとめて 1 回 console.warn する (#672)。
 export function resolveHostTagRules(
   allowlist: string | undefined,
 ): ReadonlyArray<[string, string]> {
   if (!allowlist) return DEFAULT_HOST_TAG_RULES
   const rules: Array<[string, string]> = [...DEFAULT_HOST_TAG_RULES]
   const seen = new Set(rules.map(([s, t]) => `${s}\t${t}`))
+  const invalid: string[] = []
   for (const entry of allowlist.split(',')) {
+    // 末尾カンマや空白だけの要素は書式ミスではない。
+    if (!entry.trim()) continue
     const idx = entry.indexOf(':')
-    if (idx <= 0) continue
     const host = toAsciiHost(entry.slice(0, idx).trim().toLowerCase())
-    const tag = normalizeTag(entry.slice(idx + 1))
-    if (!host || !tag) continue
+    const rawTag = entry.slice(idx + 1)
+    const tag = normalizeTag(rawTag)
+    // normalizeTag は記号を落とすため、区切りの誤りは正規化前に弾く。
+    if (idx < 0 || !HOSTNAME_RE.test(host) || /[:;：；]/.test(rawTag) || !tag) {
+      invalid.push(entry)
+      continue
+    }
     const key = `${host}\t${tag}`
     if (seen.has(key)) continue
     seen.add(key)
     rules.push([host, tag])
+  }
+  if (invalid.length > 0) {
+    console.warn(
+      `AUTO_TAGS_ALLOWLIST has invalid entries (${JSON.stringify(invalid)}); ignoring them (expected host:tag,...)`,
+    )
   }
   return rules
 }

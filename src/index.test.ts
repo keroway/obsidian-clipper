@@ -1820,6 +1820,37 @@ describe('resolveHostTagRules', () => {
     const rules = resolveHostTagRules('zenn.dev:zenn')
     expect(rules.length).toBe(before)
   })
+
+  it.each([
+    'example.org=docs',
+    'example.org：docs',
+    'example.org:docs;example.net:x',
+    'example.org:docs；example.net',
+    'example.org:docs:x',
+    'https://example.org:docs',
+    'example.org/path:docs',
+    '*.example.org:docs',
+    ':docs',
+    'example.org:',
+  ])('warns once and ignores the malformed entry %s (#672)', (entry) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const before = resolveHostTagRules(undefined).length
+    const rules = resolveHostTagRules(`${entry},nocolon,good.com:ok`)
+    expect(rules.length).toBe(before + 1)
+    expect(rules).toContainEqual(['good.com', 'ok'])
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][0]).toContain('AUTO_TAGS_ALLOWLIST')
+    expect(warn.mock.calls[0][0]).toContain(JSON.stringify(entry))
+    warn.mockRestore()
+  })
+
+  it('does not warn for valid entries or empty elements (#672)', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    resolveHostTagRules(undefined)
+    resolveHostTagRules('example.org:docs, ,例え.example.:タグ,zenn.dev:zenn,')
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
 })
 
 describe('autoTagsEnabled', () => {
