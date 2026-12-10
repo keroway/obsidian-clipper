@@ -379,6 +379,8 @@ Saved with `source: text-clip` frontmatter (no `source_url`), under `INBOX_FOLDE
 | `tags` | text field | No | Comma-separated tags for the optional embed note. |
 | `embed` | text field | No | Set to `1` (or supply `title`/`note`/`tags`) to also generate a companion note in `INBOX_FOLDER` embedding the image with `![[...]]`. Omitted by default — only the image is saved. |
 
+Each field may appear only once. Sending multiple parts with the same name returns `400` and saves nothing.
+
 When an embed note is created, the response also includes `tags` (the final list saved in the note, after the cap is applied). Text clips always return `tags` as well.
 
 If the image is saved but the embed note PUT fails, the response is a partial success rather than a 500: `{ ok: true, path, bytes, embedded: false, noteFailed: true }` (the saved image `path` is returned, `notePath` is absent, and a failure notification is sent to `NOTIFY_WEBHOOK_URL` if configured). Re-posting the same image with an embed intent creates the note via the duplicate path. If the note PUT fails again on that duplicate path, the response is likewise `{ ok: false, duplicate: true, path, embedded: false, noteFailed: true }` (no 500) with the same webhook notification.
@@ -392,7 +394,7 @@ If the same image bytes are re-posted and `embed` is `1` or any of `title`/`note
 | Status | Body |
 | --- | --- |
 | `200` | Success JSON or duplicate JSON |
-| `400` | `{ ok: false, error: 'invalid JSON body' \| 'url, or markdown/text is required' \| 'invalid url' \| 'invalid multipart body' \| 'invalid UTF-8 in multipart field' \| 'image file is required' \| 'only one image file is allowed' \| 'attachments folder contains characters not allowed in wiki links (# ^ \| [ ])' \| 'Bad Request' }` (`'Bad Request'` means a malformed `Authorization` header) |
+| `400` | `{ ok: false, error: 'invalid JSON body' \| 'url, or markdown/text is required' \| 'invalid url' \| 'invalid multipart body' \| 'invalid UTF-8 in multipart field' \| 'image file is required' \| 'only one image file is allowed' \| 'only one embed field is allowed' \| 'only one title field is allowed' \| 'only one note field is allowed' \| 'only one tags field is allowed' \| 'attachments folder contains characters not allowed in wiki links (# ^ \| [ ])' \| 'Bad Request' }` (`'Bad Request'` means a malformed `Authorization` header) |
 | `401` | `{ ok: false, error: 'Unauthorized' }` |
 | `413` | `{ ok: false, error: 'image too large' \| 'text clip too large' \| 'title too large' \| 'note too large' \| 'selection too large' \| 'url too large' \| 'tags too large' \| 'too many tags' \| 'request body too large' }` |
 | `415` | `{ ok: false, error: 'unsupported image type' }` |

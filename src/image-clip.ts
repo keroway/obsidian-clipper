@@ -88,6 +88,16 @@ export async function saveImageClip(
 ): Promise<ImageClipResult> {
   const file = parseImageFile(form)
 
+  // FormData#get は先頭の値しか返さないため、同名のテキストパートが複数あると
+  // 残りが黙って捨てられる。image パートと同じく拒否する (#670)。
+  for (const name of ['embed', 'title', 'note', 'tags']) {
+    if (form.getAll(name).length > 1) {
+      throw new HTTPException(400, {
+        message: `only one ${name} field is allowed`,
+      })
+    }
+  }
+
   const ext = extForMime(file.type, file.name)
   if (!ext) {
     throw new HTTPException(415, { message: 'unsupported image type' })
