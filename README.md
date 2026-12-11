@@ -50,7 +50,7 @@ The Worker accepts a URL from a shortcut, bookmarklet, or script; normalizes the
 - Generate optional summaries with Workers AI by default, or Anthropic Claude Haiku 4.5 when configured. If Anthropic fails, the Worker falls back to Workers AI once.
 - Add tags from a hostname allowlist, and optionally generate up to three LLM-based tags unless at least one valid manual tag remains after normalization (tags that become empty after normalization, such as `!!!`, are dropped and do not suppress generation).
 - Extract article content through Jina Reader. With `JINA_API_KEY`, rate limits are relaxed. On 429 or 503 responses, the Worker retries and can fall back to Cloudflare Browser Rendering when configured.
-- Normalize URLs by removing common tracking parameters such as `utm_*`, `gclid`, and X/Twitter share parameters. `twitter.com` and `mobile.twitter.com` are normalized to `x.com`.
+- Normalize URLs by removing common tracking parameters such as `utm_*`, `gclid`, and X/Twitter share parameters. `twitter.com`, `www.twitter.com`, `mobile.twitter.com`, and `www.x.com` are normalized to `x.com`.
 - Use Bearer authentication with a shared secret stored as a Cloudflare secret.
 - Write directly to the R2 bucket used by Remotely Save, usually under `Inbox/`.
 - Stay within Cloudflare free tiers for typical personal use.

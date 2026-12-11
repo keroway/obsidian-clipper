@@ -50,7 +50,7 @@ Worker はショートカット、ブックマークレット、スクリプト�
 - 既定では Workers AI、設定時は Anthropic Claude Haiku 4.5 で要約できます。Anthropic 経路が失敗した場合は Workers AI に 1 回フォールバックします。
 - ホスト名 allowlist からタグを付与できます。正規化後に有効な手動タグが残らない場合に限り、本文から最大 3 個の LLM タグを生成する設定もあります(`!!!` のように正規化後に空になるタグは除外されるため、生成の抑止になりません)。
 - 本文抽出には Jina Reader を使います。`JINA_API_KEY` を設定すると rate limit が緩和されます。429 または 503 の場合はリトライし、設定済みなら Cloudflare Browser Rendering にフォールバックします。
-- `utm_*`、`gclid`、X/Twitter の共有パラメータなどを除去して URL を正規化します。`twitter.com` と `mobile.twitter.com` は `x.com` に揃えます。
+- `utm_*`、`gclid`、X/Twitter の共有パラメータなどを除去して URL を正規化します。`twitter.com`、`www.twitter.com`、`mobile.twitter.com`、`www.x.com` は `x.com` に揃えます。
 - Cloudflare Secrets に保存した共有シークレットで Bearer 認証を行います。
 - Remotely Save が使う R2 バケットへ直接書き込みます。通常は `Inbox/` 配下に保存します。
 - 個人利用では Cloudflare の無料枠内に収まる想定です。

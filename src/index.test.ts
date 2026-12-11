@@ -239,6 +239,22 @@ describe('normalizeUrl', () => {
     )
   })
 
+  it('www 付きの Twitter / X ホストも x.com に揃える（#678）', () => {
+    for (const host of [
+      'www.twitter.com',
+      'www.x.com',
+      'www.twitter.com.',
+      'www.x.com.',
+    ]) {
+      expect(normalizeUrl(`https://${host}/user/status/123?s=20`)).toBe(
+        'https://x.com/user/status/123',
+      )
+    }
+    expect(normalizeUrl('https://www.example.com/a')).toBe(
+      'https://www.example.com/a',
+    )
+  })
+
   it('preserves non-tracking query params', () => {
     const input = 'https://example.com/search?q=cloudflare+workers&page=2'
     expect(normalizeUrl(input)).toBe(

@@ -72,7 +72,12 @@ export function normalizeUrl(input: string): string {
   // X (旧 Twitter) ドメイン揺れの正規化
   // FQDN 表記の末尾ドットがあっても同じホストとして扱う (#585)
   const host = u.hostname.replace(/\.$/, '')
-  if (host === 'mobile.twitter.com' || host === 'twitter.com') {
+  if (
+    host === 'mobile.twitter.com' ||
+    host === 'twitter.com' ||
+    host === 'www.twitter.com' ||
+    host === 'www.x.com'
+  ) {
     u.hostname = 'x.com'
   }
   const hostScoped = new Set(
