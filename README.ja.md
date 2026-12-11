@@ -328,7 +328,7 @@ curl -X POST https://obsidian-clipper.<your-subdomain>.workers.dev/clip \
 
 次回の Remotely Save 同期後、`Inbox/` にノートが表示されます。
 
-### 10. クライアントを設定する
+### 11. クライアントを設定する
 
 - Chrome: [`client/bookmarklet.js`](./client/bookmarklet.js) を編集し、minify してブックマーク URL として保存します。
 - iPhone または Mac: [`client/ios-shortcut.md`](./client/ios-shortcut.md) を参照してください。

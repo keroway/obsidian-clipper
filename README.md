@@ -328,7 +328,7 @@ On partial failure the response is still HTTP 200 / `ok: true`, with boolean fla
 
 After the next Remotely Save sync, the note should appear in `Inbox/`.
 
-### 10. Configure a client
+### 11. Configure a client
 
 - Chrome: edit [`client/bookmarklet.js`](./client/bookmarklet.js), minify it, and save it as a bookmark URL.
 - iPhone or Mac: follow [`client/ios-shortcut.md`](./client/ios-shortcut.md).
