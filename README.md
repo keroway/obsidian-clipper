@@ -283,10 +283,24 @@ Hash-route URLs (a fragment starting with `#/` or `#!`) are not sent to Jina Rea
 
 If either secret is missing, the fallback is disabled. Browser Rendering can improve extraction for JavaScript-heavy pages, but it adds latency and may incur Cloudflare usage costs. The selected fetch path is recorded in R2 object `customMetadata.via` as `jina`, `jina-retry`, or `browser-rendering`.
 
-### 8. Deploy
+### 8. Strongly recommended: register a failure notification webhook
+
+```bash
+bunx wrangler secret put NOTIFY_WEBHOOK_URL
+```
+
+Set a Discord or Slack-style webhook URL. The Worker runs without it, but **no failure notification is sent at all** when it is unset. Failed article extraction, summarization, or tag generation still saves the clip and returns success, so a problem such as a retired model can go unnoticed ([ADR 0013](docs/adr/0013-model-deprecation-silent-failure.md)).
+
+### 9. Deploy
 
 ```bash
 bunx wrangler deploy
+```
+
+After deploying, check that `NOTIFY_WEBHOOK_URL` appears in the list of registered secrets:
+
+```bash
+bunx wrangler secret list
 ```
 
 Save the resulting Worker URL, for example:
@@ -295,7 +309,7 @@ Save the resulting Worker URL, for example:
 https://obsidian-clipper.<your-subdomain>.workers.dev
 ```
 
-### 9. Test with curl
+### 10. Test with curl
 
 ```bash
 curl -X POST https://obsidian-clipper.<your-subdomain>.workers.dev/clip \
@@ -314,7 +328,7 @@ On partial failure the response is still HTTP 200 / `ok: true`, with boolean fla
 
 After the next Remotely Save sync, the note should appear in `Inbox/`.
 
-### 10. Configure a client
+### 11. Configure a client
 
 - Chrome: edit [`client/bookmarklet.js`](./client/bookmarklet.js), minify it, and save it as a bookmark URL.
 - iPhone or Mac: follow [`client/ios-shortcut.md`](./client/ios-shortcut.md).
@@ -437,7 +451,7 @@ in the `/clip` response as `tags` so you can check for truncation.
 | `SHARED_SECRET` | Yes | Shared secret for Bearer authentication. |
 | `JINA_API_KEY` | No | Increases Jina Reader rate limits. |
 | `ANTHROPIC_API_KEY` | No | Required when `SUMMARY_PROVIDER=anthropic`. |
-| `NOTIFY_WEBHOOK_URL` | No | Webhook URL for failure notifications, compatible with Discord or Slack-style endpoints. |
+| `NOTIFY_WEBHOOK_URL` | No (strongly recommended) | Webhook URL for failure notifications, compatible with Discord or Slack-style endpoints. No failure notification is sent when unset. |
 | `CF_ACCOUNT_ID` | No | Cloudflare account ID for Browser Rendering fallback. |
 | `BROWSER_RENDERING_API_TOKEN` | No | API token for Browser Rendering fallback. Used together with `CF_ACCOUNT_ID`. |
 
