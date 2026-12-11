@@ -283,10 +283,24 @@ bunx wrangler secret put BROWSER_RENDERING_API_TOKEN
 
 どちらかが未設定ならフォールバックは無効です。Browser Rendering は JavaScript 依存のページに有効な場合がありますが、レイテンシ増加と Cloudflare の利用料金に注意してください。取得経路は R2 オブジェクトの `customMetadata.via` に `jina`、`jina-retry`、`browser-rendering` のいずれかで記録されます。
 
-### 8. デプロイする
+### 8. 強く推奨: 失敗通知の Webhook を登録する
+
+```bash
+bunx wrangler secret put NOTIFY_WEBHOOK_URL
+```
+
+Discord や Slack 互換の Webhook URL を設定します。未設定でも Worker は動きますが、**失敗通知は一切送られません**。本文取得、要約、タグ生成が失敗してもクリップは保存されて成功が返るため、モデル廃止などの異常に気づけないことがあります ([ADR 0013](docs/adr/0013-model-deprecation-silent-failure.md))。
+
+### 9. デプロイする
 
 ```bash
 bunx wrangler deploy
+```
+
+デプロイ後は、登録済み secret の一覧に `NOTIFY_WEBHOOK_URL` があることを確認します。
+
+```bash
+bunx wrangler secret list
 ```
 
 次のような Worker URL を控えておきます。
@@ -295,7 +309,7 @@ bunx wrangler deploy
 https://obsidian-clipper.<your-subdomain>.workers.dev
 ```
 
-### 9. curl で確認する
+### 10. curl で確認する
 
 ```bash
 curl -X POST https://obsidian-clipper.<your-subdomain>.workers.dev/clip \
@@ -439,7 +453,7 @@ Jina Reader や要約の失敗は、URL クリップにおいてもエラース�
 | `SHARED_SECRET` | はい | Bearer 認証用の共有シークレット。 |
 | `JINA_API_KEY` | いいえ | Jina Reader の rate limit 緩和用。 |
 | `ANTHROPIC_API_KEY` | いいえ | `SUMMARY_PROVIDER=anthropic` のときに必要。 |
-| `NOTIFY_WEBHOOK_URL` | いいえ | Discord や Slack 互換エンドポイントへの失敗通知 Webhook URL。 |
+| `NOTIFY_WEBHOOK_URL` | いいえ (強く推奨) | Discord や Slack 互換エンドポイントへの失敗通知 Webhook URL。未設定だと失敗通知は一切送られません。 |
 | `CF_ACCOUNT_ID` | いいえ | Browser Rendering フォールバック用の Cloudflare account ID。 |
 | `BROWSER_RENDERING_API_TOKEN` | いいえ | Browser Rendering フォールバック用 API token。`CF_ACCOUNT_ID` とセットで使います。 |
 
