@@ -4512,9 +4512,15 @@ describe('POST /clip - duplicate detection', () => {
     const res1 = await clipUrl(`https://x.com${post}?s=20`)
     const json1 = (await res1.json()) as { ok: boolean; path: string }
     expect(json1.ok).toBe(true)
+    const noteKeys = async () =>
+      (await env.VAULT.list()).objects
+        .map((object) => object.key)
+        .filter((key) => key.endsWith('.md'))
+    const before = await noteKeys()
 
     const res2 = await clipUrl(`https://x.com.${post}?s=20`)
     const json2 = (await res2.json()) as { duplicate: boolean; path: string }
+    expect(await noteKeys()).toEqual(before)
     expect(json2.duplicate).toBe(true)
     expect(json2.path).toBe(json1.path)
   })
