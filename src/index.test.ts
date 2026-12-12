@@ -4505,6 +4505,20 @@ describe('POST /clip - duplicate detection', () => {
     }
   })
 
+  it('末尾ドット付きの x.com は通常表記と重複判定する (#684)', async () => {
+    mockJina()
+    const post = '/user/status/684'
+
+    const res1 = await clipUrl(`https://x.com${post}?s=20`)
+    const json1 = (await res1.json()) as { ok: boolean; path: string }
+    expect(json1.ok).toBe(true)
+
+    const res2 = await clipUrl(`https://x.com.${post}?s=20`)
+    const json2 = (await res2.json()) as { duplicate: boolean; path: string }
+    expect(json2.duplicate).toBe(true)
+    expect(json2.path).toBe(json1.path)
+  })
+
   it('追跡パラメータと末尾の & が付いた再クリップを重複と判定する (#624)', async () => {
     mockJina()
     const url = 'https://example.com/dedup-trailing-amp-624'
