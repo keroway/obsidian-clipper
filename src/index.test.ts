@@ -6037,6 +6037,38 @@ describe('POST /clip - text/markdown clip', () => {
     }
   })
 
+  it('区切り線で囲んだだけの本文は frontmatter とみなさない (#682)', async () => {
+    const cases = [
+      {
+        markdown: '---\n\n# 正しい見出し\n\n本文です\n\n---\n\n後書き',
+        title: '正しい見出し',
+      },
+      {
+        markdown: '---\n\n# 見出し\n\n- 項目: 値\n\n---\n後書き',
+        title: '見出し',
+      },
+      // 対照: コメント行やリスト値を含む YAML frontmatter は従来どおり飛ばす。
+      {
+        markdown:
+          '---\n# comment\ntitle: 会議メモ\ntags:\n  - a\n---\n\n# 正しい見出し',
+        title: '正しい見出し',
+      },
+    ]
+    for (const { markdown, title } of cases) {
+      const res = await postJson({ markdown })
+      expect(res.status).toBe(200)
+      const json = (await res.json()) as { path: string }
+      expect(json.path).toContain(`_${title}_`)
+
+      const stored = await env.VAULT.get(json.path)
+      // biome-ignore lint/style/noNonNullAssertion: assertion above guarantees non-null
+      const content = await stored!.text()
+      expect(content).toContain(`source_title: ${JSON.stringify(title)}\n`)
+      // 保存する本文は原文のまま。
+      expect(content).toContain(`## 本文\n${markdown}`)
+    }
+  })
+
   it('text の区切り線やフェンス行はそのまま自動タイトルにする (#657)', async () => {
     for (const line of ['---', '***', '```js']) {
       const res = await postJson({ text: `${line}\n詳細` })
