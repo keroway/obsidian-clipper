@@ -109,11 +109,17 @@ export async function saveTextClip(
     let openFence: string | undefined
     let lines = s?.split(/\r\n|\r|\n/) ?? []
     // 先頭の frontmatter は、閉じの --- がある場合だけ走査対象から外す (#657)。
+    // 区切り線で囲んだだけの本文と区別するため、空行と `#` 行を除く最初の行が
+    // YAML のキー (`key:`) のときだけ frontmatter とみなす (#682)。
     // 本文は原文のまま保存する (ADR 0011)。
     const delimiter = /^﻿?---[ \t]*$/
     if (isMarkdown && delimiter.test(lines[0] ?? '')) {
       const end = lines.findIndex((l, i) => i > 0 && delimiter.test(l))
-      if (end > 0) lines = lines.slice(end + 1)
+      const firstEntry = lines.slice(1, end).find((l) => !/^\s*(#|$)/.test(l))
+      const mappingKey = /^(?![ \t]|[-*+] ).*?:(?:[ \t]|$)/
+      if (end > 0 && mappingKey.test(firstEntry ?? '')) {
+        lines = lines.slice(end + 1)
+      }
     }
     // 閉じ記号の除去と trim で空になる見出しも飛ばして次の候補を探す (#642)。
     for (const rawLine of lines) {
