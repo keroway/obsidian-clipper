@@ -379,7 +379,7 @@ Saved with `source: web-clip` frontmatter, under `INBOX_FOLDER`.
 
 Body selection and acceptance rules:
 
-- A `markdown` with non-whitespace content is used first; otherwise a `text` with non-whitespace content is used.
+- A `markdown` with non-whitespace content is used first; otherwise a `text` with non-whitespace content is used. When both have non-whitespace content, `text` is not saved and is reported with a `console.warn` log and, when `NOTIFY_WEBHOOK_URL` is set, a webhook notification (field name only; #683).
 - At least one of `markdown`/`text` must be a non-empty string. Sending only `note`, or `note` with empty-string `markdown`/`text`, returns `400`.
 - If neither has non-whitespace content, the request is accepted only when `note` has non-whitespace content (a memo-only clip, e.g. `{"text": " ", "note": "memo"}`). Otherwise it returns `400`.
 

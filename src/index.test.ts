@@ -900,6 +900,22 @@ describe('classifyJsonBody', () => {
     }
   })
 
+  it('markdown と text の両方に本文があるときは text を unusedFields に積む (#683)', () => {
+    const result = classifyJsonBody({ markdown: '採用', text: '不採用' })
+
+    expect(result?.kind).toBe('text')
+    expect(result?.unusedFields).toEqual(['text'])
+  })
+
+  it('markdown と text の一方にしか本文が無ければ unusedFields を立てない (#683)', () => {
+    for (const body of [
+      { markdown: ' \n ', text: '採用' },
+      { markdown: '採用', text: ' \n ' },
+    ]) {
+      expect(classifyJsonBody(body)?.unusedFields).toEqual([])
+    }
+  })
+
   it('classifies as text when markdown is provided without url', () => {
     const result = classifyJsonBody({ markdown: '# hi' })
     expect(result?.kind).toBe('text')

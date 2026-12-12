@@ -23,7 +23,8 @@ export type TextClipBody = {
 // 正規化して処理を続けるが、黙って捨てると送信側は気づけないため呼び出し側で
 // 警告できるようにする。
 // `unusedFields` は判定された種別が使わないのに非空文字列が来て、保存されないフィールド名の一覧
-// (URL クリップの markdown/text、テキストクリップの selection, #671)。
+// (URL クリップの markdown/text、テキストクリップの selection, #671。
+// テキストクリップで markdown に負けた text, #683)。
 export type ClassifiedJsonBody =
   | {
       kind: 'url'
@@ -160,7 +161,12 @@ export function classifyJsonBody(body: unknown): ClassifiedJsonBody | null {
       },
       droppedTags: dropped,
       droppedFields,
-      unusedFields: unusedStringFields(b, ['selection']),
+      // markdown と text の両方に本文があると selectBodyText は markdown を採るので、
+      // text は保存されない (#683)。
+      unusedFields: [
+        ...(hasBodyText(b.markdown) && hasBodyText(b.text) ? ['text'] : []),
+        ...unusedStringFields(b, ['selection']),
+      ],
     }
   }
   return null
