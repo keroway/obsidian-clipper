@@ -37,7 +37,9 @@ export function isHashRoute(url: string): boolean {
  * 記事タイトルと取り違えないため。区切りが無い応答は先頭の段落だけを探す (#636)。
  * 空白は水平空白に限る。\s だと空の Title 行から次行まで取り込んでしまう (#280)。
  */
-export function extractJinaTitle(md: string): string | undefined {
+export function extractJinaTitle(body: string): string | undefined {
+  // 単独 CR も行境界にする。LF / CRLF だけで分割すると段落の区切りを越える (#693)。
+  const md = body.replace(/\r\n?/g, '\n')
   // 区切りは同じ行に値を持たない `Markdown Content:` 行だけ。かつ手前がラベル行のみの
   // メタデータ部であること。本文中の `Markdown Content: x` は区切りとみなさない (#639)。
   const sep = md.match(/^Markdown Content:[ \t]*(?:\r?\n|$)/m)
