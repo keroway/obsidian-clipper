@@ -26,7 +26,11 @@
 // プロンプト定数は src/prompts.ts を本番 Worker (src/llm.ts) と共有している (ADR 0009)。
 // 以前はここに手動コピーしていたが、本番側を変えたら必ず同期する運用負債があったため共有化した。
 import { readTextWithLimit, releaseBody } from '../src/bounded-body'
-import { extractJinaTitle, isJinaHeaderOnly } from '../src/jina-body'
+import {
+  extractJinaTitle,
+  isHashRoute,
+  isJinaHeaderOnly,
+} from '../src/jina-body'
 import {
   buildSummaryUserPrompt,
   SUMMARY_MAX_CHARS,
@@ -142,6 +146,7 @@ function parseArgs(argv: string[]): {
 // 同じ記事を複数サンプルとして数えないよう、最初の出現順で一意化する (#532)。
 // 同一判定は URL の直列化結果で行う (buildReport は未直列化の入力も受けるため)。
 // フラグメントは Jina への HTTP リクエストで送られないため、判定キーから除く (#616)。
+// ただしハッシュルートは取得失敗になるので、ルートページと同一視しない (#689)。
 function uniqueUrls(urls: string[]): string[] {
   const seen = new Map<string, string>()
   for (const u of urls) {
@@ -150,10 +155,11 @@ function uniqueUrls(urls: string[]): string[] {
     // `?q=what?` のように値の末尾が `?` のクエリは別 URL として残す (#650)。
     const href = parseHttpUrl(u)
     const noFragment = href?.split('#')[0] ?? u
-    const key =
+    let key =
       href !== null && new URL(href).search === ''
         ? noFragment.replace(/\?$/, '')
         : noFragment
+    if (href !== null && isHashRoute(href)) key = href
     if (!seen.has(key)) seen.set(key, u)
   }
   return [...seen.values()]
@@ -205,6 +211,8 @@ async function fetchMarkdown(
   jinaKey?: string,
   timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<string> {
+  // 本番と同じく、ハッシュルートは Jina を呼ばず未対応の本文取得にする (#664, #689)
+  if (isHashRoute(url)) throw new Error('jina unsupported hash route')
   // 本番 (src/fetch-article.ts) と同じ本文形式を指定する (#611)
   const headers: Record<string, string> = { Accept: 'text/plain' }
   if (jinaKey) headers.Authorization = `Bearer ${jinaKey}`

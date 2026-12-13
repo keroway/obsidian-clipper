@@ -22,6 +22,16 @@ export function isJinaHeaderOnly(md: string): boolean {
 }
 
 /**
+ * `https://r.jina.ai/<URL>` の連結では `#` 以降が r.jina.ai 向け URL のフラグメントに
+ * なり送信されない (RFC 9110 7.1)。ハッシュルートはルートページが返るので使えない (#664)。
+ * 本番と比較スクリプトで共有する (#689)。
+ */
+export function isHashRoute(url: string): boolean {
+  const { hash } = new URL(url)
+  return hash.startsWith('#/') || hash.startsWith('#!')
+}
+
+/**
  * Jina のタイトルを取り出す (#512)。`Markdown Content:` 区切りがあれば、その前の
  * メタデータ部だけを探す。ヘッダーに Title が無い応答で本文中の `Title:` 行を
  * 記事タイトルと取り違えないため。区切りが無い応答は先頭の段落だけを探す (#636)。

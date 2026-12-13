@@ -114,6 +114,47 @@ describe('比較対象 URL の一意化 (#532)', () => {
     expect(uniqueUrls(urls)).toEqual(urls)
   })
 
+  it('ハッシュルートはルートページと同一視しない (#689)', () => {
+    const root = 'https://example.invalid/'
+    const urls = [`${root}#/articles/1`, root, `${root}#!/articles/2`]
+    expect(uniqueUrls(urls)).toEqual(urls)
+  })
+
+  it('ハッシュルートは Jina もモデルも呼ばず取得失敗として記録する (#689)', async () => {
+    const urls = [
+      'https://example.invalid/#/articles/1',
+      'https://example.invalid/#!/articles/2',
+    ]
+    const fetchSpy = vi.fn(async () => new Response('Home page body'))
+    vi.stubGlobal('fetch', fetchSpy)
+    try {
+      const runStub = vi.fn()
+      const report = await buildReport(urls, ['@cf/x'], {
+        fetchMarkdown,
+        runModel: runStub,
+      })
+      expect(fetchSpy).not.toHaveBeenCalled()
+      expect(runStub).not.toHaveBeenCalled()
+      expect(report).toContain('本文取得失敗: jina unsupported hash route')
+      expect(report).toContain('- 本文取得失敗: 2/2')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('通常のアンカーは従来どおり Jina で取得する (#689)', async () => {
+    const fetchSpy = vi.fn(async () => new Response('本文'))
+    vi.stubGlobal('fetch', fetchSpy)
+    try {
+      await expect(
+        fetchMarkdown('https://example.invalid/a#section'),
+      ).resolves.toBe('本文')
+      expect(fetchSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('重複入力で取得・実行・有効評価件数が増えない', async () => {
     const url = 'https://example.com/article'
     const fetchStub = vi.fn(async () => '本文')
