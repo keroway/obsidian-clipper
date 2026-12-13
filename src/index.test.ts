@@ -6083,6 +6083,19 @@ describe('POST /clip - text/markdown clip', () => {
         markdown: '---\n\n# 見出し\n\n- 項目: 値\n\n---\n後書き',
         title: '見出し',
       },
+      // 字下げされたリスト行や引用行はマッピングキーではない (#688)。
+      {
+        markdown: '---\n# Before\n  1. item: value\n---\n# After',
+        title: 'Before',
+      },
+      {
+        markdown: '---\n# Before\n  > Quote: value\n---\n# After',
+        title: 'Before',
+      },
+      {
+        markdown: '---\n# Before\n  -\titem: value\n---\n# After',
+        title: 'Before',
+      },
       // 対照: コメント行やリスト値を含む YAML frontmatter は従来どおり飛ばす。
       {
         markdown:
@@ -6100,6 +6113,27 @@ describe('POST /clip - text/markdown clip', () => {
       // biome-ignore lint/style/noNonNullAssertion: assertion above guarantees non-null
       const content = await stored!.text()
       expect(content).toContain(`source_title: ${JSON.stringify(title)}\n`)
+      // 保存する本文は原文のまま。
+      expect(content).toContain(`## 本文\n${markdown}`)
+    }
+  })
+
+  it('字下げされた frontmatter も自動タイトルにしない (#688)', async () => {
+    for (const indent of ['', '  ']) {
+      const markdown = `---\n${indent}tags: [work]\n---\n# Meeting notes`
+      const res = await postJson({ markdown })
+      expect(res.status).toBe(200)
+      const json = (await res.json()) as { path: string }
+      expect(json.path).toContain('_Meeting notes_')
+
+      const stored = await env.VAULT.get(json.path)
+      // biome-ignore lint/style/noNonNullAssertion: assertion above guarantees non-null
+      const content = await stored!.text()
+      expect(content).toContain('source_title: "Meeting notes"\n')
+      // 生成されるノート見出しは本文より前にある。
+      expect(content.slice(0, content.indexOf('## 本文'))).toContain(
+        '\n# Meeting notes\n',
+      )
       // 保存する本文は原文のまま。
       expect(content).toContain(`## 本文\n${markdown}`)
     }
