@@ -117,7 +117,9 @@ export async function saveTextClip(
       const end = lines.findIndex((l, i) => i > 0 && delimiter.test(l))
       const firstEntry = lines.slice(1, end).find((l) => !/^\s*(#|$)/.test(l))
       // YAML は最上位のマッピングも半角スペースで字下げできる (#688)。タブは不可。
-      const mappingKey = /^ *(?![ \t]|[-*+] ).*?:(?:[ \t]|$)/
+      // 字下げした引用行やリスト行 (番号付きを含む) はキーとみなさない。
+      const mappingKey =
+        /^ *(?![ \t>]|(?:[-*+]|\d{1,9}[.)])[ \t]).*?:(?:[ \t]|$)/
       if (end > 0 && mappingKey.test(firstEntry ?? '')) {
         lines = lines.slice(end + 1)
       }
