@@ -17,5 +17,12 @@ export function resolveFolder(
 export function resolveVaultPrefix(raw: string | undefined): string {
   const trimmed = (raw || '').replace(/^\/+/, '')
   if (trimmed === '') return ''
+  // 重複した末尾スラッシュは削らない (既存ノートと urls.json の参照先が黙って変わるため)。
+  // 設定値はログに載せない (#694)。
+  if (trimmed.endsWith('//')) {
+    console.warn(
+      'VAULT_PREFIX has multiple trailing slashes; R2 keys will contain "//". Use at most one trailing slash.',
+    )
+  }
   return trimmed.endsWith('/') ? trimmed : `${trimmed}/`
 }

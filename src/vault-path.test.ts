@@ -21,6 +21,30 @@ describe('resolveVaultPrefix (#411)', () => {
   })
 })
 
+describe('resolveVaultPrefix の末尾スラッシュ重複 (#694)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('キーは変えず、設定値を含まない警告を出す', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(resolveVaultPrefix('MyVault//')).toBe('MyVault//')
+    expect(resolveVaultPrefix('/MyVault///')).toBe('MyVault///')
+    expect(warn).toHaveBeenCalledTimes(2)
+    for (const call of warn.mock.calls) {
+      expect(call.join(' ')).not.toContain('MyVault')
+    }
+  })
+
+  it('末尾が 1 個以下なら警告しない', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    for (const prefix of ['MyVault', 'MyVault/', '/MyVault/', '', '///']) {
+      resolveVaultPrefix(prefix)
+    }
+    expect(warn).not.toHaveBeenCalled()
+  })
+})
+
 describe('resolveFolder (#415)', () => {
   it('前後スラッシュを除去する', () => {
     expect(resolveFolder('/Inbox/', 'X')).toBe('Inbox')
