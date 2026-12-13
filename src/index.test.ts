@@ -900,6 +900,38 @@ describe('classifyJsonBody', () => {
     }
   })
 
+  it('使わないフィールドの非文字列値は droppedFields にだけ積む (#692)', () => {
+    for (const invalid of [123, false, ['quote'], { a: 1 }]) {
+      const url = classifyJsonBody({
+        url: 'https://example.com/a',
+        markdown: invalid,
+        text: invalid,
+      })
+      const text = classifyJsonBody({ text: 'hello', selection: invalid })
+
+      expect(url?.kind).toBe('url')
+      expect(url?.droppedFields).toEqual(['markdown', 'text'])
+      expect(url?.unusedFields).toEqual([])
+      expect(text?.kind).toBe('text')
+      expect(text?.droppedFields).toEqual(['selection'])
+      expect(text?.unusedFields).toEqual([])
+    }
+  })
+
+  it('使わないフィールドが空文字列 / null / 未指定なら droppedFields を立てない (#692)', () => {
+    for (const empty of ['', null, undefined]) {
+      const url = classifyJsonBody({
+        url: 'https://example.com/a',
+        markdown: empty,
+        text: empty,
+      })
+      const text = classifyJsonBody({ text: 'hello', selection: empty })
+
+      expect(url?.droppedFields).toEqual([])
+      expect(text?.droppedFields).toEqual([])
+    }
+  })
+
   it('markdown と text の両方に本文があるときは text を unusedFields に積む (#683)', () => {
     const result = classifyJsonBody({ markdown: '採用', text: '不採用' })
 
@@ -5806,6 +5838,72 @@ describe('POST /clip - auto tagging', () => {
       warnSpy.mockRestore()
     }
   })
+
+  /// 種別が使わないフィールドでも、非文字列値はフィールド名を警告・通知する (#692)。
+  it.each([
+    {
+      clipKind: 'URL',
+      payload: {
+        url: 'https://unknown-host-xyz.example/a/unused-type-692',
+        markdown: ['discarded-692-value'],
+        text: 692,
+      },
+      fields: 'markdown, text',
+    },
+    {
+      clipKind: 'text',
+      payload: {
+        text: 'shared text 692',
+        selection: ['discarded-692-value'],
+      },
+      fields: 'selection',
+    },
+  ])(
+    'notifies the webhook when a $clipKind clip drops non-string unused fields',
+    async ({ payload, fields }) => {
+      const testEnv = env as typeof env & { NOTIFY_WEBHOOK_URL?: string }
+      const original = testEnv.NOTIFY_WEBHOOK_URL
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      const notified: string[] = []
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        const u = input.toString()
+        if (u.startsWith('https://r.jina.ai/')) {
+          return new Response('Title: T\n\nBody content here.', { status: 200 })
+        }
+        if (u.startsWith('https://webhook.test/')) {
+          notified.push(String((init as RequestInit | undefined)?.body ?? ''))
+          return new Response('ok', { status: 200 })
+        }
+        return new Response('upstream error', { status: 500 })
+      })
+
+      testEnv.NOTIFY_WEBHOOK_URL = 'https://webhook.test/notify'
+      try {
+        const res = await SELF.fetch('http://example.com/clip', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${env.SHARED_SECRET}`,
+          },
+          body: JSON.stringify(payload),
+        })
+        expect(((await res.json()) as { ok: boolean }).ok).toBe(true)
+        const message = `${fields} に不正な値が含まれていたため無視しました`
+        expect(warnSpy).toHaveBeenCalledWith(`clip: ${message}`)
+        expect(
+          notified.some((b) => b.includes(message)),
+          `droppedFields の通知が飛んでいない: ${JSON.stringify(notified)}`,
+        ).toBe(true)
+        for (const b of notified) {
+          expect(b).not.toContain('discarded-692-value')
+        }
+      } finally {
+        testEnv.NOTIFY_WEBHOOK_URL = original
+        warnSpy.mockRestore()
+      }
+    },
+  )
 
   it('only clipped tag for unknown host without user tags', async () => {
     const res = await clip('https://unknown-host-xyz.example/a/tag-test-2')
