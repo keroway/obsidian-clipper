@@ -4,7 +4,7 @@ import {
   readTextWithLimit,
   releaseBody,
 } from './bounded-body'
-import { extractJinaTitle, isJinaHeaderOnly } from './jina-body'
+import { extractJinaTitle, isHashRoute, isJinaHeaderOnly } from './jina-body'
 import { DEFAULT_MAX_TEXT_CLIP_BYTES } from './text-clip'
 import { hostname } from './url'
 
@@ -57,13 +57,6 @@ export function describeFetchError(e: unknown): string {
     default:
       return 'error'
   }
-}
-
-// `https://r.jina.ai/<URL>` の連結では `#` 以降が r.jina.ai 向け URL のフラグメントに
-// なり送信されない (RFC 9110 7.1)。ハッシュルートはルートページが返るので使えない (#664)。
-const isHashRoute = (url: string): boolean => {
-  const { hash } = new URL(url)
-  return hash.startsWith('#/') || hash.startsWith('#!')
 }
 
 const bodyTooLargeMessage = (maxBytes: number) =>
