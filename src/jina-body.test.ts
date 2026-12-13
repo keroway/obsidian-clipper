@@ -41,6 +41,23 @@ describe('extractJinaTitle (#512)', () => {
     ).toBeUndefined()
   })
 
+  it.each([
+    ['LF', '\n'],
+    ['CRLF', '\r\n'],
+    ['CR', '\r'],
+  ])('treats %s as a line break without a separator (#693)', (_name, eol) => {
+    expect(
+      extractJinaTitle(
+        ['Article introduction', '', 'Title: Sample field', 'Author: A'].join(
+          eol,
+        ),
+      ),
+    ).toBeUndefined()
+    expect(
+      extractJinaTitle(['Title: Plain', 'Author: A', '', 'Body'].join(eol)),
+    ).toBe('Plain')
+  })
+
   it('does not treat a body label with a value as the separator (#639)', () => {
     expect(
       extractJinaTitle(
