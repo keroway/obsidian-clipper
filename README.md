@@ -234,7 +234,7 @@ bunx wrangler login
 
 Set `bucket_name` to the same R2 bucket used by Remotely Save.
 
-If your vault uses a prefix in the bucket, set `VAULT_PREFIX` to a value such as `"MyVault/"`. A missing trailing slash is added automatically. If no prefix is used, leave it as `""`.
+If your vault uses a prefix in the bucket, set `VAULT_PREFIX` to a value such as `"MyVault/"`. A missing trailing slash is added automatically. Use at most one trailing slash: extra ones are kept in the key (`MyVault//Inbox/...`) and only logged as a warning. Fixing the setting does not move files already saved under the old keys. If no prefix is used, leave it as `""`.
 
 You can confirm the bucket and folder in Obsidian under Remotely Save settings for S3-compatible storage.
 
@@ -426,7 +426,7 @@ Jina Reader and summary failures do not change the response to an error status f
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `VAULT_PREFIX` | `""` | Prefix for the vault in R2. Empty or ending with `/` (a missing trailing `/` is added automatically). |
+| `VAULT_PREFIX` | `""` | Prefix for the vault in R2. Empty or ending with `/` (a missing trailing `/` is added automatically; at most one trailing `/`). |
 | `INBOX_FOLDER` | `"Inbox"` | Destination folder relative to the vault root. |
 | `ATTACHMENTS_FOLDER` | `"Attachments"` | Destination folder for image clips, relative to the vault root (ADR 0011). If an embed note is requested, the path cannot contain `#` `^` `\|` `[` `]` (returns `400`; for a duplicate image, the existing image's saved path is checked). |
 | `MAX_IMAGE_BYTES` | `"10485760"` | Maximum accepted image size in bytes for image clips (ADR 0011). |
