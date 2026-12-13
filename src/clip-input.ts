@@ -19,7 +19,8 @@ export type TextClipBody = {
 
 // `droppedTags` は「tags に不正な値が含まれていて捨てた」ことを示す (#75)。
 // `droppedFields` は url/title/note/selection/markdown/text のうち、非文字列値が
-// 来て捨てられたフィールド名の一覧 (#209, url はテキストクリップのみ #666)。
+// 来て捨てられたフィールド名の一覧 (#209, url はテキストクリップのみ #666。
+// 判定された種別が使わない markdown/text/selection も含む #692)。
 // 正規化して処理を続けるが、黙って捨てると送信側は気づけないため呼び出し側で
 // 警告できるようにする。
 // `unusedFields` は判定された種別が使わないのに非空文字列が来て、保存されないフィールド名の一覧
@@ -106,11 +107,15 @@ function normalizeTags(v: unknown): { tags: string[]; dropped: boolean } {
 }
 
 // 指定したフィールドのうち、非空文字列を持つ (= 内容があるのに使われない) ものの名前を返す。
+// 非文字列値は使うフィールドと同じく `droppedFields` に積む (#692)。
 function unusedStringFields(
   b: Record<string, unknown>,
   fieldNames: string[],
+  droppedFields: string[],
 ): string[] {
-  return fieldNames.filter((name) => isNonEmptyString(b[name]))
+  return fieldNames.filter((name) =>
+    isNonEmptyString(optionalString(b[name], name, droppedFields)),
+  )
 }
 
 // パース済み JSON ボディを url クリップ / テキストクリップに分類する。
@@ -137,7 +142,7 @@ export function classifyJsonBody(body: unknown): ClassifiedJsonBody | null {
       },
       droppedTags: dropped,
       droppedFields,
-      unusedFields: unusedStringFields(b, ['markdown', 'text']),
+      unusedFields: unusedStringFields(b, ['markdown', 'text'], droppedFields),
     }
   }
   // 空白だけの markdown/text は、空白でない note がある場合に限り text クリップとして
@@ -165,7 +170,7 @@ export function classifyJsonBody(body: unknown): ClassifiedJsonBody | null {
       // text は保存されない (#683)。
       unusedFields: [
         ...(hasBodyText(b.markdown) && hasBodyText(b.text) ? ['text'] : []),
-        ...unusedStringFields(b, ['selection']),
+        ...unusedStringFields(b, ['selection'], droppedFields),
       ],
     }
   }
