@@ -7748,6 +7748,48 @@ describe('POST /clip - image clip', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
+  it.each([
+    { embed: 'true', warns: true },
+    { embed: 'on', warns: true },
+    { embed: ' 1', warns: true },
+    { embed: '1', warns: false },
+    { embed: '0', warns: false },
+    { embed: '', warns: false },
+  ])(
+    'embed="$embed" の画像クリップは 1/0/空以外のときだけ警告・通知する (#700)',
+    async ({ embed, warns }) => {
+      const testEnv = env as typeof env & { NOTIFY_WEBHOOK_URL?: string }
+      const original = testEnv.NOTIFY_WEBHOOK_URL
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const notified: string[] = []
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        if (input.toString().startsWith('https://webhook.test/')) {
+          notified.push(String((init as RequestInit | undefined)?.body ?? ''))
+          return new Response('ok', { status: 200 })
+        }
+        return new Response('upstream error', { status: 500 })
+      })
+      testEnv.NOTIFY_WEBHOOK_URL = 'https://webhook.test/notify'
+      try {
+        const res = await postImage(
+          { embed },
+          `embed-value-700-${warns}-${embed.trim() || 'empty'}.png`,
+          pngBytes(170 + ['true', 'on', ' 1', '1', '0', ''].indexOf(embed)),
+        )
+        expect(res.status).toBe(200)
+        const json = (await res.json()) as { embedded: boolean }
+        expect(json.embedded).toBe(embed === '1')
+        const message = 'embed に不正な値が含まれていたため無視しました'
+        const warned = warn.mock.calls.map((c) => String(c[0]))
+        expect(warned.includes(`clip: ${message}`)).toBe(warns)
+        expect(notified.some((b) => b.includes(message))).toBe(warns)
+      } finally {
+        testEnv.NOTIFY_WEBHOOK_URL = original
+        vi.restoreAllMocks()
+      }
+    },
+  )
+
   it('returns 415 for unsupported image types', async () => {
     const form = new FormData()
     form.set(
