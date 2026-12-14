@@ -133,6 +133,7 @@ export async function saveImageClip(
 
   // File 等の非文字列で送られた任意フィールドは未指定扱いで捨てられる。JSON 経路
   // (#209) と同じく、フィールド名だけを警告・通知する (値や File 内容は出さない) (#252)。
+  // embed は 1 / 0 / 空文字以外の文字列 (true / on 等) も指定ミスとして含める (#700)。
   const droppedFields = (
     [
       ['embed', embedField],
@@ -141,7 +142,12 @@ export async function saveImageClip(
       ['tags', tagsField],
     ] as const
   )
-    .filter(([, v]) => v !== null && typeof v !== 'string')
+    .filter(
+      ([name, v]) =>
+        v !== null &&
+        (typeof v !== 'string' ||
+          (name === 'embed' && !['1', '0', ''].includes(v))),
+    )
     .map(([name]) => name)
   if (droppedFields.length > 0) {
     const fields = droppedFields.join(', ')
