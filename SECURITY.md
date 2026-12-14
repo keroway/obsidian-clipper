@@ -25,7 +25,7 @@ solo 運用のためベストエフォート対応です。受領の確認・対
 
 このプロジェクト特有の、特に注意している点:
 
-- **`SHARED_SECRET`**: `/clip` は Bearer 認証のみで保護される。漏えいすると任意の URL を Vault に書き込まれる。Issue / PR / ログに secret を貼らないこと。
+- **`SHARED_SECRET`**: `/clip` は Bearer 認証のみで保護される。漏えいすると、URL クリップだけでなく、テキスト / Markdown クリップ (本文は既定 1 MiB まで、`MAX_TEXT_CLIP_BYTES`) と画像クリップ (既定 10 MiB まで、`MAX_IMAGE_BYTES`) で任意の内容を Vault のバケットへ書き込まれる。これらは 1 件あたりのサイズ上限で、書き込み総量の上限ではない。Issue / PR / ログに secret を貼らないこと。
 - **`JINA_API_KEY` / `ANTHROPIC_API_KEY`**: Wrangler secret として投入する。コードや設定ファイルにハードコードしない (`wrangler.jsonc` の vars には置かない)。
 - **CORS は `*`**: ブックマークレット / iOS ショートカットから叩く前提。認証は Bearer トークンに依存している。
 - **R2 直書き**: Worker は Remotely Save と同じバケットへ直接書き込む。Remotely Save 側の暗号化は OFF 前提 (README 参照)。
