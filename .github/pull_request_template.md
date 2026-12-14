@@ -1,6 +1,7 @@
 <!--
 PR テンプレート。不要なセクションは消して構いません。
-このリポジトリは solo + PR ベース運用 (main は squash merge のみ、typecheck / gitleaks が必須チェック)。
+このリポジトリは solo + PR ベース運用 (main は squash merge のみ)。
+必須チェックは `typecheck`、`gitleaks / gitleaks`、`lint`、`test`、`scan / osv-scanner` の 5 つ。
 -->
 
 ## 概要
@@ -18,6 +19,8 @@ PR テンプレート。不要なセクションは消して構いません。
 ## 動作確認
 
 - [ ] `bun run typecheck` が通る
+- [ ] `bun run lint` が通る
+- [ ] `bun run test` が通る
 - [ ] (挙動が変わる変更) `bun run dev` + curl POST で `/clip` を確認した
   ```sh
   curl -X POST http://127.0.0.1:8787/clip \
@@ -32,7 +35,7 @@ PR テンプレート。不要なセクションは消して構いません。
 
 - [ ] frontmatter スキーマ (`created`/`updated`/`source`/`source_url`/`source_title`/`tags`/`summary`、`source: web-clip`) を変えていない
 - [ ] 時刻は JST 固定 (`jstStamp`/`jstIso`) のまま、`Date` を直接フォーマットしていない
-- [ ] `VAULT_PREFIX` は末尾スラッシュ必須 or 空文字の前提を崩していない
+- [ ] `VAULT_PREFIX` を直接連結せず `resolveVaultPrefix` 経由でキーを組み立てている
 - [ ] `INVALID_FILENAME_RE` を緩めていない
 - [ ] 本文取得 / 要約失敗時に 200 を返す「失敗握り潰し」ポリシーを維持している
 - [ ] TypeScript strict / Wrangler v4 / Hono ^4 を維持
