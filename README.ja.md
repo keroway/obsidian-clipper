@@ -204,7 +204,8 @@ summary: "3 から 5 文の要約。"
 - [Cloudflare アカウント](https://dash.cloudflare.com/sign-up)
 - Obsidian Vault 用に Remotely Save で使っている既存の R2 バケット
   - Remotely Save の暗号化は無効にしてください。Worker は R2 に平文 Markdown を直接書き込むため、この構成では暗号化済みオブジェクトを Obsidian 側で読めません。
-- [Bun](https://bun.sh/) 1.x または Node.js 18+ と npm
+- [Bun](https://bun.sh/) 1.x、または Node.js 22.12.0 以上と npm
+  - Wrangler は Node.js 22.12.0 未満では起動しません。Bun を使う場合も同じで、`PATH` に `node` があると Bun はその `node` で Wrangler を実行します。
 - 任意: [Jina Reader API キー](https://jina.ai/api-dashboard/)。rate limit 緩和用
 - 任意: [Anthropic API キー](https://console.anthropic.com/)。Anthropic 要約用
 
