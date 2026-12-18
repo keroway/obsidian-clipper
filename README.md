@@ -472,7 +472,7 @@ in the `/clip` response as `tags` so you can check for truncation.
 
 1. Replace `WORKER_URL` with your value. Leave `SECRET` as the dummy `REPLACE_WITH_SHARED_SECRET`.
 2. Minify it with a bookmarklet minifier. Do not paste your real shared secret into an external website.
-3. Paste the resulting `javascript:...` string into a local editor and replace `REPLACE_WITH_SHARED_SECRET` with your secret. If the secret contains symbols such as `%` or `#`, use its `encodeURIComponent` form.
+3. Paste the resulting `javascript:...` string into a local editor and replace `REPLACE_WITH_SHARED_SECRET` with your secret. The secret must consist of Bearer token characters ([RFC 6750 §2.1](https://www.rfc-editor.org/rfc/rfc6750#section-2.1): `A-Z a-z 0-9 - . _ ~ + /`, with optional trailing `=`), which can be pasted as is.
 4. Save the edited string as the bookmark URL.
 
 When run, it sends the current page URL, title, and selected text to the Worker and shows the result in a small toast.

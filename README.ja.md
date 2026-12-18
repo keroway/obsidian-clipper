@@ -474,7 +474,7 @@ Jina Reader や要約の失敗は、URL クリップにおいてもエラース�
 
 1. `WORKER_URL` を自分の値に置き換えます。`SECRET` はダミー値 `REPLACE_WITH_SHARED_SECRET` のままにします。
 2. bookmarklet minifier などで minify します。外部サイトに共有シークレットの実値を貼らないでください。
-3. 出来上がった `javascript:...` 文字列を手元のエディタに貼り、`REPLACE_WITH_SHARED_SECRET` を自分の値に置換します。`%` や `#` などの記号を含む値は `encodeURIComponent` した形で置換します。
+3. 出来上がった `javascript:...` 文字列を手元のエディタに貼り、`REPLACE_WITH_SHARED_SECRET` を自分の値に置換します。シークレットは Bearer トークンで使える文字 ([RFC 6750 §2.1](https://www.rfc-editor.org/rfc/rfc6750#section-2.1): `A-Z a-z 0-9 - . _ ~ + /` と末尾の `=`) で作る必要があり、そのまま貼り付けられます。
 4. 置換後の文字列をブックマーク URL として保存します。
 
 実行すると、現在ページの URL、タイトル、選択範囲を Worker に送り、結果を小さな toast で表示します。
