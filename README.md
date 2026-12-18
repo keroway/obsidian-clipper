@@ -361,9 +361,17 @@ Any request whose `Content-Type` does not start with `multipart/form-data` is re
 | `title` | `string` | No | Explicit title. If omitted, the extracted title is used when available (up to `MAX_TEXT_CLIP_BYTES`, default 1 MiB; #178). |
 | `selection` | `string` | No | Selected text from the page. Saved as a quote block (up to `MAX_TEXT_CLIP_BYTES`; #178). |
 | `note` | `string` | No | User note. Saved as a `> [!note]` callout (up to `MAX_TEXT_CLIP_BYTES`; #178). |
-| `tags` | `string[]` | No | Additional tags merged with `clipped`, allowlist tags, and optional LLM tags. The request accepts up to 100 entries (101 or more returns `413`; #237); after normalization and merging, at most 8 tags, including `clipped`, appear in the response and the saved note. |
+| `tags` | `string[]` | No | Additional tags merged with `clipped`, allowlist tags, and optional LLM tags. The request accepts up to 100 entries (101 or more returns `413`; #237); after normalization and merging, at most 8 tags, including `clipped`, appear in the response and the saved note. See [Tag limits](#tag-limits). |
 
-The whole JSON request body is capped at `36 × MAX_TEXT_CLIP_BYTES + 64 KiB` (6 fields × up to 6x expansion from `\uXXXX` escapes; a pre-parse limit) and rejected with `413` while reading, even without `Content-Length` (#237, #337). Each parsed field is still limited to `MAX_TEXT_CLIP_BYTES`.
+The whole JSON request body is capped at `36 × MAX_TEXT_CLIP_BYTES + 64 KiB` (6 fields × up to 6x expansion from `\uXXXX` escapes; a pre-parse limit) and rejected with `413` while reading, even without `Content-Length` (#237, #337). After parsing, `MAX_TEXT_CLIP_BYTES` is applied separately to each field the clip uses: `url`, `title`, `selection`, `note` and `tags` (all tags combined) for a URL clip. Unused fields (`markdown` / `text`) have no per-field limit and only count toward the whole-body cap.
+
+##### Tag limits
+
+These apply to `tags` in both URL and text/Markdown clips.
+
+- More than 100 array entries returns `413` (`too many tags`). Non-string entries count toward this limit.
+- A combined UTF-8 size of the string entries above `MAX_TEXT_CLIP_BYTES` returns `413` (`tags too large`).
+- Each tag is then handled on its own, without failing the request. An entry longer than 1000 UTF-16 code units before normalization is discarded. Normalization (NFKC, lowercasing, whitespace to `-`, removal of symbols and emoji) can leave an entry empty, which discards it. A normalized tag is truncated to at most 60 UTF-16 code units. Discarding or shortening a tag this way sends no warning; check `tags` in the response.
 
 When `url` is a non-empty string, the request is a URL clip and any `markdown` / `text` sent along with it is not saved. A non-empty string in either one is reported with a `console.warn` log and, when `NOTIFY_WEBHOOK_URL` is set, a webhook notification (field names only; #671).
 
@@ -377,7 +385,9 @@ Saved with `source: web-clip` frontmatter, under `INBOX_FOLDER`.
 | `text` | `string` | One of `markdown`/`text` | Plain text body (used when `markdown` is absent or contains only whitespace and `text` has non-whitespace content; same size limit as `markdown`). |
 | `title` | `string` | No | Explicit title. Falls back to the first non-empty line (for `markdown`, leading frontmatter, thematic breaks and code fence lines are skipped), then the note (up to `MAX_TEXT_CLIP_BYTES`; #178). |
 | `note` | `string` | No | User note. Saved as a `> [!note]` callout (up to `MAX_TEXT_CLIP_BYTES`; #178). |
-| `tags` | `string[]` | No | Additional tags merged with `clipped`. No host/LLM tags (no URL/article fetch). |
+| `tags` | `string[]` | No | Additional tags merged with `clipped`. No host/LLM tags (no URL/article fetch). [Tag limits](#tag-limits) apply. |
+
+The whole-body cap is the same as for URL clips. After parsing, `MAX_TEXT_CLIP_BYTES` applies to the `markdown` or `text` selected as the body, `title`, `note` and `tags` (all tags combined). Unused fields (the unselected `markdown` / `text`, and `selection`) are not checked individually and only count toward the whole-body cap.
 
 Body selection and acceptance rules:
 
