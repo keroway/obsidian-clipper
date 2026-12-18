@@ -23,8 +23,10 @@
     }
   ],
 
-  // Workers AI (要約) を使う場合のバインディング。
-  // 使わない場合は ENABLE_SUMMARY="false" にすれば AI 呼び出しはスキップされる。
+  // Workers AI (要約・自動タグ生成) を使う場合のバインディング。
+  // LLM を呼ばないようにするには ENABLE_SUMMARY と ENABLE_AUTO_TAGS の両方を "false" にする
+  // (2 つは独立しており、片方だけでは他方の呼び出しが残る)。旧名 ENABLE_AUTO_TAG は
+  // ENABLE_AUTO_TAGS が未設定のときだけ参照される (下の vars の説明を参照)。
   "ai": {
     "binding": "AI"
   },
