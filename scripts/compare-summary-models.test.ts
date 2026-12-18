@@ -5,6 +5,7 @@ import {
   classifyResult,
   fetchMarkdown,
   type ModelResult,
+  main,
   parseArgs,
   parseSampleUrls,
   runModel,
@@ -30,8 +31,68 @@ describe('サンプルファイルの URL 検証 (#537)', () => {
     expect(r.urls).toEqual(['https://example.invalid/valid'])
     expect(r.errors).toHaveLength(2)
     expect(r.errors[0]).toContain('3 行目')
-    expect(r.errors[0]).toContain('example.invalid/missing-scheme')
+    expect(r.errors[0]).not.toContain('example.invalid/missing-scheme')
     expect(r.errors[1]).toContain('5 行目')
+  })
+})
+
+describe('認証情報付き記事 URL の拒否 (#710)', () => {
+  const credentialUrls = [
+    'https://dummyuser@example.invalid/a',
+    'https://dummyuser:dummypass@example.invalid/a',
+    'https://dummy%75ser:dummy%40pass@example.invalid/a',
+    'https://:dummypass@example.invalid/a',
+  ]
+  // 解析に失敗する入力も、診断へ値を出さない
+  const invalidUrls = [
+    'https://dummyuser:dummypass@[invalid',
+    'ftp://dummyuser:dummypass@example.invalid/a',
+  ]
+
+  it.each([...credentialUrls, ...invalidUrls])(
+    '引数とサンプル行の %s は受理せず、診断に値を出さない',
+    (url) => {
+      for (const r of [parseArgs([url]), parseSampleUrls(url)]) {
+        expect(r.urls).toEqual([])
+        expect(r.errors).toHaveLength(1)
+        expect(r.errors[0]).not.toContain('dummy')
+      }
+    },
+  )
+
+  it.each(credentialUrls)(
+    '%s は取得を呼ばずにエラー終了し、標準エラーに値を出さない',
+    async (url) => {
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(async () => new Response('', { status: 500 }))
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('exit')
+      })
+      try {
+        await expect(
+          main([url], { CF_ACCOUNT_ID: 'a', CF_API_TOKEN: 't' }),
+        ).rejects.toThrow('exit')
+        expect(exitSpy).toHaveBeenCalledWith(1)
+        expect(fetchSpy).not.toHaveBeenCalled()
+        expect(errorSpy.mock.calls.join('\n')).not.toContain('dummy')
+      } finally {
+        fetchSpy.mockRestore()
+        logSpy.mockRestore()
+        errorSpy.mockRestore()
+        exitSpy.mockRestore()
+      }
+    },
+  )
+
+  it('認証情報のない URL はパスの @ も含めて受理する', () => {
+    const url = 'https://example.invalid/@user/post'
+    for (const r of [parseArgs([url]), parseSampleUrls(url)]) {
+      expect(r.urls).toEqual([url])
+      expect(r.errors).toEqual([])
+    }
   })
 })
 

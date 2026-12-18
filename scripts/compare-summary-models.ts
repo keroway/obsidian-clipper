@@ -103,6 +103,13 @@ function isHttpUrl(s: string): boolean {
   return parseHttpUrl(s) !== null
 }
 
+// userinfo (user:pass@) は Jina 向け fetch 引数・標準エラー・レポートへ複製されるため、
+// 本番 (src/url.ts) と同じく拒否する (#710)。
+function hasCredentials(href: string): boolean {
+  const u = new URL(href)
+  return u.username !== '' || u.password !== ''
+}
+
 function parseArgs(argv: string[]): {
   models: string[]
   urls: string[]
@@ -134,10 +141,16 @@ function parseArgs(argv: string[]): {
       models = isValue ? splitModels(next) : []
     } else if (a.startsWith('-')) {
       errors.push(`未知のオプション: ${a}`)
-    } else if (parseHttpUrl(a) !== null) {
-      urls.push(parseHttpUrl(a) as string)
     } else {
-      errors.push(`記事引数は http / https の URL を指定してください: ${a}`)
+      // 不正な入力は認証情報を含み得るため、値ではなく位置で示す (#710)
+      const href = parseHttpUrl(a)
+      if (href === null) {
+        errors.push(`引数 ${i + 1}: http / https の URL を指定してください。`)
+      } else if (hasCredentials(href)) {
+        errors.push(`引数 ${i + 1}: 認証情報を含む URL は指定できません。`)
+      } else {
+        urls.push(href)
+      }
     }
   }
   return { models, urls, modelsSpecified, errors }
@@ -174,12 +187,14 @@ function parseSampleUrls(text: string): { urls: string[]; errors: string[] } {
     const l = line.trim()
     if (!l || l.startsWith('#')) continue
     const href = parseHttpUrl(l)
-    if (href !== null) {
-      urls.push(href)
+    // 行の内容は認証情報を含み得るため、行番号だけで示す (#710)
+    const where = `sample-articles.txt ${i + 1} 行目`
+    if (href === null) {
+      errors.push(`${where}: http / https の URL を指定してください。`)
+    } else if (hasCredentials(href)) {
+      errors.push(`${where}: 認証情報を含む URL は指定できません。`)
     } else {
-      errors.push(
-        `sample-articles.txt ${i + 1} 行目: http / https の URL を指定してください: ${l}`,
-      )
+      urls.push(href)
     }
   }
   return { urls, errors }
@@ -586,10 +601,14 @@ async function buildReport(
   return out.join('\n')
 }
 
-async function main() {
-  const accountId = process.env.CF_ACCOUNT_ID
-  const token = process.env.CF_API_TOKEN
-  const jinaKey = process.env.JINA_API_KEY
+// argv / env は、引数エラー時に取得を呼ばないことをテストできるよう注入可能にする (#710)
+async function main(
+  argv: string[] = process.argv.slice(2),
+  env: Record<string, string | undefined> = process.env,
+) {
+  const accountId = env.CF_ACCOUNT_ID
+  const token = env.CF_API_TOKEN
+  const jinaKey = env.JINA_API_KEY
   if (!accountId || !token) {
     console.error(
       'CF_ACCOUNT_ID と CF_API_TOKEN を環境変数で設定してください。',
@@ -602,7 +621,7 @@ async function main() {
     urls: argUrls,
     modelsSpecified,
     errors: argErrors,
-  } = parseArgs(process.argv.slice(2))
+  } = parseArgs(argv)
   // 解釈できない引数は黙って捨てず、比較を始める前に引数エラーにする (#510)
   if (argErrors.length > 0) {
     for (const e of argErrors) console.error(e)
@@ -656,6 +675,7 @@ export {
   classifyResult,
   fetchMarkdown,
   type ModelResult,
+  main,
   parseArgs,
   parseSampleUrls,
   runModel,
