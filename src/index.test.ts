@@ -5061,7 +5061,8 @@ describe('POST /clip - auto tagging', () => {
           url: 'https://unknown-host-xyz.example/a/tag-notify-1',
         }),
       })
-      expect(((await res.json()) as { ok: boolean }).ok).toBe(true)
+      expect(res.status).toBe(200)
+      expect(await res.json()).toMatchObject({ ok: true, tagsFailed: true })
       expect(
         notified.some((b) => b.includes('タグ生成失敗')),
         `タグ生成失敗の通知が飛んでいない: ${JSON.stringify(notified)}`,
@@ -8011,6 +8012,7 @@ describe('POST /clip - structured clip event (ADR 0012)', () => {
     )
     const res = await post({ url: 'https://example.com/obs-fetch-fail-1' })
     expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ ok: true, fetchFailed: true })
     expect(clipEvents(logSpy)[0]).toMatchObject({
       outcome: 'saved',
       fetchFailed: true,
