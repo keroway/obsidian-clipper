@@ -200,14 +200,21 @@ function parseSampleUrls(text: string): { urls: string[]; errors: string[] } {
   return { urls, errors }
 }
 
-// sample-articles.txt から URL を読む。ファイルが読めなければ 0 件扱い。
+// sample-articles.txt から URL を読む。読み取り失敗は「URL 未記載」と区別してエラーにする (#711)。
 async function readSampleUrls(): Promise<{ urls: string[]; errors: string[] }> {
   const path = new URL('./sample-articles.txt', import.meta.url)
+  let text: string
   try {
-    return parseSampleUrls(await Bun.file(path).text())
-  } catch {
-    return { urls: [], errors: [] }
+    text = await Bun.file(path).text()
+  } catch (e) {
+    return {
+      urls: [],
+      errors: [
+        `sample-articles.txt の読み取りに失敗しました: ${(e as Error).message}`,
+      ],
+    }
   }
+  return parseSampleUrls(text)
 }
 
 // 比較スクリプトの通信 1 回あたりの期限。ヘッダー受信だけでなく本文読み取り完了まで

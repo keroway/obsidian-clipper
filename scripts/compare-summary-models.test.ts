@@ -96,6 +96,50 @@ describe('認証情報付き記事 URL の拒否 (#710)', () => {
   })
 })
 
+describe('サンプルファイルの読み取り失敗の診断 (#711)', () => {
+  async function runMainWithSampleFile(text: () => Promise<string>) {
+    vi.stubGlobal('Bun', { file: () => ({ text }) })
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => new Response('', { status: 500 }))
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('exit')
+    })
+    try {
+      await expect(
+        main([], { CF_ACCOUNT_ID: 'a', CF_API_TOKEN: 't' }),
+      ).rejects.toThrow('exit')
+      expect(exitSpy).toHaveBeenCalledWith(1)
+      expect(fetchSpy).not.toHaveBeenCalled()
+      return errorSpy.mock.calls.join('\n')
+    } finally {
+      vi.unstubAllGlobals()
+      fetchSpy.mockRestore()
+      errorSpy.mockRestore()
+      exitSpy.mockRestore()
+    }
+  }
+
+  it('読み取り例外はファイル名と読み取り失敗を示し、記事取得を開始しない', async () => {
+    const output = await runMainWithSampleFile(async () => {
+      throw new Error('ENOENT dummy')
+    })
+    expect(output).toContain('sample-articles.txt の読み取りに失敗しました')
+    expect(output).toContain('ENOENT dummy')
+    expect(output).not.toContain('URL がありません')
+  })
+
+  it.each(['', '# comment\n\n'])(
+    '正常に読めた空入力 %j は URL 未記載と診断し、記事取得を開始しない',
+    async (content) => {
+      const output = await runMainWithSampleFile(async () => content)
+      expect(output).toContain('URL がありません')
+      expect(output).not.toContain('読み取りに失敗')
+    },
+  )
+})
+
 describe('比較対象 URL の一意化 (#532)', () => {
   it('直列化すると同じ URL は最初の出現順で 1 件にする', () => {
     expect(
