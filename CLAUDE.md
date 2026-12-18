@@ -105,7 +105,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
   新規ユーティリティは責務に応じて該当モジュールに追加すること。どの責務にも属さない場合は新モジュールを切り出す。
 - `wrangler.jsonc` — バインディング / vars。`bucket_name` は `REPLACE_WITH_YOUR_R2_BUCKET_NAME` のプレースホルダのままなので、デプロイ前に書き換えが必須。
-- `client/bookmarklet.js` — Chrome 用ブックマークレットの未 minify 版 (`WORKER_URL` / `SECRET` を書き換えて minify → ブックマーク URL に貼る)。
+- `client/bookmarklet.js` — Chrome 用ブックマークレットの未 minify 版 (`WORKER_URL` を書き換えて `SECRET` はダミーのまま minify → 手元で `SECRET` を置換 → ブックマーク URL に貼る)。
 - `client/ios-shortcut.md` — iOS ショートカット組み立て手順 (ショートカットファイル自体は配布不可)。
 - `README.md` — エンドユーザ向けセットアップ手順。
 - `HANDOFF.md` — **MVP 時点の引き継ぎ記録（歴史的文書）**。当時の TODO 候補 7 件のうち

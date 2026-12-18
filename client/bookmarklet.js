@@ -2,9 +2,13 @@
  * Chrome 用ブックマークレット（読みやすい形）
  *
  * 使い方:
- *   1. WORKER_URL と SECRET を自分の値に書き換える
+ *   1. WORKER_URL を自分の値に書き換える。SECRET はダミー値のままにする
  *   2. 全文をコピーして https://chriszarate.github.io/bookmarklet/ などで minify
- *   3. 出来上がった "javascript:..." 文字列をブックマークの URL に登録
+ *      (外部サイトに共有シークレットの実値を貼らないこと)
+ *   3. 出来上がった "javascript:..." 文字列を手元のエディタに貼り、
+ *      REPLACE_WITH_SHARED_SECRET を自分の値に置換する
+ *      (% や # などの記号を含む値は encodeURIComponent した形で置換する)
+ *   4. 置換後の文字列をブックマークの URL に登録する
  *
  * 動作:
  *   現在ページの URL / タイトル / 選択範囲を Worker に POST する。

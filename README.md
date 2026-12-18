@@ -332,7 +332,7 @@ After the next Remotely Save sync, the note should appear in `Inbox/`.
 
 ### 11. Configure a client
 
-- Chrome: edit [`client/bookmarklet.js`](./client/bookmarklet.js), minify it, and save it as a bookmark URL.
+- Chrome: set `WORKER_URL` in [`client/bookmarklet.js`](./client/bookmarklet.js), minify it with the dummy `SECRET` still in place, replace the dummy locally, and save the result as a bookmark URL (see [Chrome bookmarklet](#chrome-bookmarklet)).
 - iPhone or Mac: follow [`client/ios-shortcut.md`](./client/ios-shortcut.md).
 - Android: follow [`client/android-shortcut.md`](./client/android-shortcut.md) for HTTP Shortcuts.
 
@@ -468,7 +468,12 @@ in the `/clip` response as `tags` so you can check for truncation.
 
 ### Chrome bookmarklet
 
-[`client/bookmarklet.js`](./client/bookmarklet.js) is the readable source version. Replace `WORKER_URL` and `SECRET`, minify it with a bookmarklet minifier, and save the result as the bookmark URL.
+[`client/bookmarklet.js`](./client/bookmarklet.js) is the readable source version.
+
+1. Replace `WORKER_URL` with your value. Leave `SECRET` as the dummy `REPLACE_WITH_SHARED_SECRET`.
+2. Minify it with a bookmarklet minifier. Do not paste your real shared secret into an external website.
+3. Paste the resulting `javascript:...` string into a local editor and replace `REPLACE_WITH_SHARED_SECRET` with your secret. If the secret contains symbols such as `%` or `#`, use its `encodeURIComponent` form.
+4. Save the edited string as the bookmark URL.
 
 When run, it sends the current page URL, title, and selected text to the Worker and shows the result in a small toast.
 

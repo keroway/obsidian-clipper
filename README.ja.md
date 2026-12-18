@@ -332,7 +332,7 @@ curl -X POST https://obsidian-clipper.<your-subdomain>.workers.dev/clip \
 
 ### 11. クライアントを設定する
 
-- Chrome: [`client/bookmarklet.js`](./client/bookmarklet.js) を編集し、minify してブックマーク URL として保存します。
+- Chrome: [`client/bookmarklet.js`](./client/bookmarklet.js) の `WORKER_URL` を設定し、`SECRET` はダミー値のまま minify してから、手元でダミー値を置換してブックマーク URL として保存します ([Chrome ブックマークレット](#chrome-ブックマークレット) を参照)。
 - iPhone または Mac: [`client/ios-shortcut.md`](./client/ios-shortcut.md) を参照してください。
 - Android: [`client/android-shortcut.md`](./client/android-shortcut.md) を参照し、HTTP Shortcuts を設定してください。
 
@@ -470,7 +470,12 @@ Jina Reader や要約の失敗は、URL クリップにおいてもエラース�
 
 ### Chrome ブックマークレット
 
-[`client/bookmarklet.js`](./client/bookmarklet.js) は読みやすい元ファイルです。`WORKER_URL` と `SECRET` を置き換え、bookmarklet minifier などで minify し、ブックマーク URL として保存してください。
+[`client/bookmarklet.js`](./client/bookmarklet.js) は読みやすい元ファイルです。
+
+1. `WORKER_URL` を自分の値に置き換えます。`SECRET` はダミー値 `REPLACE_WITH_SHARED_SECRET` のままにします。
+2. bookmarklet minifier などで minify します。外部サイトに共有シークレットの実値を貼らないでください。
+3. 出来上がった `javascript:...` 文字列を手元のエディタに貼り、`REPLACE_WITH_SHARED_SECRET` を自分の値に置換します。`%` や `#` などの記号を含む値は `encodeURIComponent` した形で置換します。
+4. 置換後の文字列をブックマーク URL として保存します。
 
 実行すると、現在ページの URL、タイトル、選択範囲を Worker に送り、結果を小さな toast で表示します。
 
