@@ -107,8 +107,8 @@ flowchart LR
     Curl -- "POST /clip" --> Worker
 
     Worker -- "Fetch Markdown" --> Jina
-    Worker -- "Summarize by default" --> AI
-    Worker -. "Summarize when configured" .-> Anthropic
+    Worker -- "Summarize / tag by default" --> AI
+    Worker -. "Summarize / tag when configured" .-> Anthropic
     Worker -- "PUT key=Inbox/*.md" --> R2
 
     R2 -- "Pull through Remotely Save" --> Vault
@@ -262,13 +262,27 @@ bunx wrangler secret put JINA_API_KEY
 
 ### 6. Optional: register an Anthropic API key
 
-Use this when you want Anthropic as the summary provider instead of Workers AI.
+Use this when you want Anthropic as the LLM provider instead of Workers AI. The provider choice is shared by summaries and automatic tags.
 
 ```bash
 bunx wrangler secret put ANTHROPIC_API_KEY
 ```
 
 Then set `vars.SUMMARY_PROVIDER` in `wrangler.jsonc` to `"anthropic"` and deploy. The default Anthropic model is `claude-haiku-4-5-20251001`. You can override it with `vars.ANTHROPIC_MODEL`.
+
+> [!warning]
+> `ENABLE_SUMMARY=false` does not stop article content from being sent to Anthropic. Automatic tags are controlled separately by `ENABLE_AUTO_TAGS`. With `SUMMARY_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` set, `ENABLE_SUMMARY=false` and `ENABLE_AUTO_TAGS=true`, a URL clip with no valid manual tag and a fetched body longer than 200 characters (UTF-16 code units) skips the summary but still calls Anthropic to generate tags, using the same `ANTHROPIC_MODEL`. The request contains an excerpt of the body (up to 6,000 UTF-16 code units) and, if available, the title (up to 200).
+
+To stop both LLM calls (Anthropic and Workers AI), disable both features in `wrangler.jsonc` and deploy:
+
+```jsonc
+"vars": {
+  "ENABLE_SUMMARY": "false",
+  "ENABLE_AUTO_TAGS": "false"
+}
+```
+
+This snippet shows only the two relevant keys; keep your other `vars`.
 
 If the Anthropic route returns 4xx, 5xx, or times out after 30 seconds, the Worker falls back to Workers AI once. If the Workers AI summary succeeds, the Worker sends a degradation notice to `NOTIFY_WEBHOOK_URL` (if set). If Workers AI also fails or returns an empty summary, it sends a summary-failure notice instead (no degradation notice). Either way, the clip is still saved.
 
@@ -453,9 +467,9 @@ Jina Reader and summary failures do not change the response to an error status f
 | `ENABLE_SUMMARY` | `"true"` | Enables summarization. |
 | `ENABLE_AUTO_TAGS` | `"false"` | Generates LLM tags when the article body exceeds 200 characters (counted in UTF-16 code units, so emoji count as 2) and no valid manual tag remains after normalization (tags that become empty, such as `!!!`, do not count). The legacy name `ENABLE_AUTO_TAG` is read only when `ENABLE_AUTO_TAGS` is unset. The bundled `wrangler.jsonc` sets `ENABLE_AUTO_TAGS`, so change that value rather than adding the legacy name. |
 | `AUTO_TAGS_ALLOWLIST` | `""` | Additional fixed hostname tags, for example `zenn.dev:zenn,github.com:github`. |
-| `SUMMARY_MODEL` | `"@cf/meta/llama-3.1-8b-instruct-fp8"` | Workers AI model. |
-| `SUMMARY_PROVIDER` | `"workers-ai"` | `"workers-ai"` or `"anthropic"`. |
-| `ANTHROPIC_MODEL` | `"claude-haiku-4-5-20251001"` | Anthropic model ID. |
+| `SUMMARY_MODEL` | `"@cf/meta/llama-3.1-8b-instruct-fp8"` | Workers AI model, used for both summaries and automatic tags. |
+| `SUMMARY_PROVIDER` | `"workers-ai"` | `"workers-ai"` or `"anthropic"`. Applies to both summaries and automatic tags, despite the name. |
+| `ANTHROPIC_MODEL` | `"claude-haiku-4-5-20251001"` | Anthropic model ID, used for both summaries and automatic tags. |
 
 Tags are capped at **8 total**, including the fixed `clipped` tag. They are merged in this
 priority order before truncating: `clipped` → hostname allowlist tags → manual `tags` from the
@@ -479,7 +493,7 @@ in the `/clip` response as `tags` so you can check for truncation.
 | Binding | Type | Description |
 | --- | --- | --- |
 | `VAULT` | R2 Bucket | Bucket shared with Remotely Save. |
-| `AI` | Workers AI | Default summary provider. |
+| `AI` | Workers AI | Default provider for summaries and automatic tags. |
 
 ## Clients
 
