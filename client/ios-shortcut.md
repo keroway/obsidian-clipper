@@ -64,7 +64,11 @@ X / Safari / その他アプリの共有シートから 1 タップで Worker �
 
 - `duplicate` が `true`: 通知
     - タイトル: `Already saved`
-    - 本文: (5) で取った `path`(既存ノートのパス)
+    - 本文: (5) で取った `path`(既存ノートのパス) に `メモ・タグは未保存` を添える
+    - 今回送ったメモ (`note`) やタグは保存されず、既存ノートにも追記されない。残したい場合は、
+      内容を退避 (例: この分岐で `クリップボードにコピー`) して既存ノートに追記するか、
+      URL に `?refresh=1` を付けて送り直し、新しいコピーを保存する
+      (`?refresh=1` を常時付けると重複検知が効かなくなる)
 - それ以外で `ok` が `true`: さらに `fetchFailed`・`summaryFailed`・`tagsFailed`・`indexFailed` を確認する
   (部分失敗でも HTTP 200 / `ok: true` でノートは保存済み)
     - いずれも `true` でない: 通知
@@ -91,7 +95,7 @@ X / Safari / その他アプリの共有シートから 1 タップで Worker �
 | `ok: true`、`tagsFailed: true`                    | `Saved with issues` | `path` + タグ生成に失敗       |
 | `ok: true`、`indexFailed: true`                   | `Saved with issues` | `path` + インデックス更新に失敗 |
 | `ok: true`、複数フラグが `true`                   | `Saved with issues` | `path` + 該当する失敗を全て   |
-| `ok: false`、`duplicate: true`                    | `Already saved`     | 既存の `path`                 |
+| `ok: false`、`duplicate: true`                    | `Already saved`     | 既存の `path` + メモ・タグは未保存 |
 | `ok: false`(重複でない。例: `invalid url`)      | `Save failed`       | `error`                       |
 
 ## 3. 共有シートからの利用

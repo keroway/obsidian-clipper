@@ -107,8 +107,12 @@ HTTP Shortcuts を入れる (どちらも無料・同一アプリ):
 | `ok: true`、フラグなし | 成功。`path` を表示 |
 | `ok: true`、`fetchFailed` / `summaryFailed` / `tagsFailed` / `indexFailed` のいずれか `true` | 保存済みだが一部失敗。`path` に加え、`true` の失敗を示す |
 | `ok: true`、複数フラグが `true` | 該当する失敗を全て示す |
-| `ok: false`、`duplicate: true` | 保存済み (新規保存なし)。既存の `path` を示す |
+| `ok: false`、`duplicate: true` | 保存済み (新規保存なし)。既存の `path` と、今回のメモ・抜粋・タグは未保存であることを示す |
 | `ok: false`(重複でない。例: `invalid url`)/ HTTP 4xx・5xx | 保存失敗。`error` を示す |
+
+重複のときは、今回送った `note`・`selection`・`tags` は保存されず、既存ノートにも追記されない。
+残したい場合は、内容を退避して既存ノートに追記するか、URL に `?refresh=1` を付けて送り直し、
+新しいコピーを保存する (`?refresh=1` を常時付けると重複検知が効かなくなる)。
 
 iOS 側の同等の分岐は `client/ios-shortcut.md` の手順 (6) を参照。
 
@@ -127,8 +131,10 @@ Chrome やニュースアプリで記事を開く → 共有 → `HTTP Shortcuts
   ```json
   {"url":"{{shared_url}}","note":"{{user_note}}","tags":["android"]}
   ```
+  保存済みの URL (`duplicate: true`) では、入力したメモは保存されない (対処は手順 3 の応答表の下を参照)。
 - **選択テキストを引用したい**: 共有元が選択範囲をテキストとして渡す場合、
   別の Static Variable (固定変数 / 共有受け取り ON) を `selection` に割り当てる。
+  重複のときは抜粋も保存されない。
 - **失敗時の確認**: 送信が通らないときは Worker 側で `bun run tail` を流しながら
   実行するとリクエスト到達と 4xx/5xx を確認できる。
 - **動作確認だけしたい**: 上の Request Body と同じ JSON を curl で再現できる:
