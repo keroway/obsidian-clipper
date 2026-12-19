@@ -143,6 +143,30 @@ describe('normalizeUrl', () => {
     expect(normalizeUrl(input)).toBe('https://example.com/article')
   })
 
+  it('strips every utm_ prefixed parameter (#731)', () => {
+    for (const key of [
+      'utm_source',
+      'utm_medium',
+      'utm_campaign',
+      'utm_term',
+      'utm_content',
+      'utm_id',
+      'utm_name',
+      'utm_source_platform',
+      'utm_creative_format',
+      'utm_marketing_tactic',
+    ]) {
+      expect(normalizeUrl(`https://example.com/post?${key}=a`)).toBe(
+        'https://example.com/post',
+      )
+    }
+    expect(
+      normalizeUrl(
+        'https://example.com/post?utm=1&utm_id=a&my_utm_id=2&q=a%20b',
+      ),
+    ).toBe('https://example.com/post?utm=1&my_utm_id=2&q=a%20b')
+  })
+
   it('keeps remaining query encoding and order when stripping tracking params (#496)', () => {
     const base = 'https://www.example.com/doc?value=a%20b&mode=~abc'
     expect(normalizeUrl(base)).toBe(base)
