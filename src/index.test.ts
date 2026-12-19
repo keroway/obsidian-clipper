@@ -7527,6 +7527,42 @@ describe('POST /clip - image clip', () => {
     expect(res.status).toBe(200)
   })
 
+  it.each([
+    ['半角カンマ', '読書,技術', 64],
+    ['読点', '読書、技術', 65],
+    ['全角カンマ', '読書，技術', 66],
+  ])('画像クリップの tags は%sで区切る (#730)', async (_, tags, seed) => {
+    const res = await postImage(
+      { tags },
+      `tags-delimiter-730-${seed}.png`,
+      pngBytes(seed),
+    )
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { tags: string[] }
+    expect(json.tags).toEqual(['clipped', '読書', '技術'])
+  })
+
+  it('混在した区切り文字もすべて要素数上限に数える (#730)', async () => {
+    const putSpy = vi.spyOn(env.VAULT, 'put')
+    const delimiters = [',', '、', '，']
+    const tooMany = Array.from(
+      { length: MAX_TAGS_COUNT + 1 },
+      (_, i) => `tag${i}${delimiters[i % 3]}`,
+    )
+      .join('')
+      .slice(0, -1)
+    const res = await postImage(
+      { tags: tooMany },
+      'tags-mixed-delimiters-730.png',
+      pngBytes(67),
+    )
+    expect(res.status).toBe(413)
+    const json = (await res.json()) as { error: string }
+    expect(json.error).toBe('too many tags')
+    expect(putSpy).not.toHaveBeenCalled()
+    putSpy.mockRestore()
+  })
+
   it('embed note の PUT だけ失敗しても保存済み画像の path を 200 で返す (#255)', async () => {
     const originalPut = env.VAULT.put.bind(env.VAULT)
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})

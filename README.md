@@ -420,7 +420,7 @@ Saved with `source: text-clip` frontmatter (no `source_url`), under `INBOX_FOLDE
 | `image` | File | Yes | Image file. Allowed types: PNG, JPEG, GIF, WEBP (up to `MAX_IMAGE_BYTES`, default 10 MiB). |
 | `title` | text field | No | Title for the optional embed note. |
 | `note` | text field | No | Note for the optional embed note. |
-| `tags` | text field | No | Comma-separated tags for the optional embed note. |
+| `tags` | text field | No | Tags for the optional embed note, separated by commas (`,`), Japanese commas (`、`) or full-width commas (`，`). |
 | `embed` | text field | No | Set to `1` (or supply `title`/`note`/`tags`) to also generate a companion note in `INBOX_FOLDER` embedding the image with `![[...]]`. Omitted by default — only the image is saved. |
 
 Each field may appear only once. Sending multiple parts with the same name returns `400` and saves nothing.
@@ -435,8 +435,8 @@ The `error` of a `413` tells the cause apart:
 
 The `tags` field of an image clip has these input limits. They are checked before anything is saved, so exceeding one returns `413` and **the image is not saved either**.
 
-- The whole comma-separated string, commas included, can be at most `MAX_TEXT_CLIP_BYTES` in UTF-8 bytes (`tags too large`).
-- It can have at most 100 comma-separated elements (`too many tags`). Empty elements count, including the one after a trailing comma.
+- The whole string, delimiters included, can be at most `MAX_TEXT_CLIP_BYTES` in UTF-8 bytes (`tags too large`).
+- It can have at most 100 elements (`too many tags`), counting splits on all three delimiters. Empty elements count, including the one after a trailing delimiter.
 
 These limits are separate from the 8-tag cap (including `clipped`), which truncates the tags saved in the note without returning an error.
 

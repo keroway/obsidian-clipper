@@ -180,11 +180,13 @@ export async function saveImageClip(
     maxFieldBytes,
     'tags',
   )
-  // カンマ区切りの要素数にも JSON 経路と同じ上限を適用する (#274)。split の limit で
+  // 区切った要素数にも JSON 経路と同じ上限を適用する (#274)。split の limit で
   // 全件展開を避け、空要素も数える (JSON 経路の空文字列要素と同じ扱い)。
+  // 日本語入力の読点・全角カンマも区切りにする。区切らないと normalizeTag が
+  // 記号として落とし、複数タグが連結される (#730)。
   const rawTags =
     typeof tagsField === 'string'
-      ? tagsField.split(',', MAX_TAGS_COUNT + 1)
+      ? tagsField.split(/[,、，]/, MAX_TAGS_COUNT + 1)
       : []
   if (rawTags.length > MAX_TAGS_COUNT) {
     throw new HTTPException(413, { message: 'too many tags' })
