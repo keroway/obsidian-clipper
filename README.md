@@ -411,6 +411,13 @@ Saved with `source: text-clip` frontmatter (no `source_url`), under `INBOX_FOLDE
 
 Each field may appear only once. Sending multiple parts with the same name returns `400` and saves nothing.
 
+The `tags` field of an image clip has these input limits. They are checked before anything is saved, so exceeding one returns `413` and **the image is not saved either**.
+
+- The whole comma-separated string, commas included, can be at most `MAX_TEXT_CLIP_BYTES` in UTF-8 bytes (`tags too large`).
+- It can have at most 100 comma-separated elements (`too many tags`). Empty elements count, including the one after a trailing comma.
+
+These limits are separate from the 8-tag cap (including `clipped`), which truncates the tags saved in the note without returning an error.
+
 When an embed note is created, the response also includes `tags` (the final list saved in the note, after the cap is applied). Text clips always return `tags` as well.
 
 If the image is saved but the embed note PUT fails, the response is a partial success rather than a 500: `{ ok: true, path, bytes, embedded: false, noteFailed: true }` (the saved image `path` is returned, `notePath` is absent, and a failure notification is sent to `NOTIFY_WEBHOOK_URL` if configured). Re-posting the same image with an embed intent creates the note via the duplicate path. If the note PUT fails again on that duplicate path, the response is likewise `{ ok: false, duplicate: true, path, embedded: false, noteFailed: true }` (no 500) with the same webhook notification.
