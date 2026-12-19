@@ -107,8 +107,8 @@ flowchart LR
     Curl -- "POST /clip" --> Worker
 
     Worker -- "Fetch Markdown" --> Jina
-    Worker -- "Summarize by default" --> AI
-    Worker -. "Summarize when configured" .-> Anthropic
+    Worker -- "Summarize / tag by default" --> AI
+    Worker -. "Summarize / tag when configured" .-> Anthropic
     Worker -- "PUT key=Inbox/*.md" --> R2
 
     R2 -- "Pull through Remotely Save" --> Vault
@@ -262,13 +262,27 @@ bunx wrangler secret put JINA_API_KEY
 
 ### 6. 任意: Anthropic API キーを登録する
 
-Workers AI ではなく Anthropic を要約プロバイダとして使う場合に設定します。
+Workers AI ではなく Anthropic を LLM プロバイダとして使う場合に設定します。プロバイダの選択は要約と自動タグ生成の両方に共通です。
 
 ```bash
 bunx wrangler secret put ANTHROPIC_API_KEY
 ```
 
 その後、`wrangler.jsonc` の `vars.SUMMARY_PROVIDER` を `"anthropic"` にしてデプロイします。既定の Anthropic モデルは `claude-haiku-4-5-20251001` です。`vars.ANTHROPIC_MODEL` で変更できます。
+
+> [!warning]
+> `ENABLE_SUMMARY=false` にしても、記事内容の Anthropic への送信は止まりません。自動タグ生成は `ENABLE_AUTO_TAGS` で別に制御します。`SUMMARY_PROVIDER=anthropic` かつ `ANTHROPIC_API_KEY` 設定済みで、`ENABLE_SUMMARY=false`、`ENABLE_AUTO_TAGS=true` の場合、有効な手動タグがなく取得本文が 200 文字 (UTF-16 コード単位) を超える URL クリップは、要約をスキップしてもタグ生成のために同じ `ANTHROPIC_MODEL` で Anthropic を呼びます。送信するのは本文の抜粋 (UTF-16 で最大 6,000 単位) と、タイトルがあればその内容 (最大 200 単位) です。
+
+LLM の呼び出し (Anthropic と Workers AI) を両方とも止めるには、`wrangler.jsonc` で両機能を無効にしてデプロイします。
+
+```jsonc
+"vars": {
+  "ENABLE_SUMMARY": "false",
+  "ENABLE_AUTO_TAGS": "false"
+}
+```
+
+この例は関係する 2 つのキーだけを示しています。他の `vars` は残してください。
 
 Anthropic 経路が 4xx、5xx、または 30 秒タイムアウトで失敗した場合、Worker は Workers AI に 1 回フォールバックします。Workers AI での要約が成功した場合は、`NOTIFY_WEBHOOK_URL` (設定時) に縮退通知を送ります。Workers AI も失敗する、または空の要約を返した場合は、縮退通知ではなく要約失敗通知を送ります。いずれの場合もクリップは保存されます。
 
@@ -449,9 +463,9 @@ Jina Reader や要約の失敗は、URL クリップにおいてもエラース�
 | `ENABLE_SUMMARY` | `"true"` | 要約を有効にします。 |
 | `ENABLE_AUTO_TAGS` | `"false"` | 本文が 200 文字(UTF-16 コード単位で数えるため、絵文字は 2 と数えます)を超え、かつ正規化後に有効な手動タグが残らない場合に LLM タグを生成します(`!!!` のように正規化後に空になるタグは数えません)。旧名 `ENABLE_AUTO_TAG` は `ENABLE_AUTO_TAGS` が未設定のときだけ参照します。同梱の `wrangler.jsonc` には `ENABLE_AUTO_TAGS` があるため、旧名を追加せずその値を変更してください。 |
 | `AUTO_TAGS_ALLOWLIST` | `""` | 追加の固定ホスト名タグ。例: `zenn.dev:zenn,github.com:github`。 |
-| `SUMMARY_MODEL` | `"@cf/meta/llama-3.1-8b-instruct-fp8"` | Workers AI のモデル。 |
-| `SUMMARY_PROVIDER` | `"workers-ai"` | `"workers-ai"` または `"anthropic"`。 |
-| `ANTHROPIC_MODEL` | `"claude-haiku-4-5-20251001"` | Anthropic のモデル ID。 |
+| `SUMMARY_MODEL` | `"@cf/meta/llama-3.1-8b-instruct-fp8"` | Workers AI のモデル。要約と自動タグ生成の両方に使います。 |
+| `SUMMARY_PROVIDER` | `"workers-ai"` | `"workers-ai"` または `"anthropic"`。名前は要約向けですが、要約と自動タグ生成の両方に適用します。 |
+| `ANTHROPIC_MODEL` | `"claude-haiku-4-5-20251001"` | Anthropic のモデル ID。要約と自動タグ生成の両方に使います。 |
 
 タグは固定の `clipped` を含めて合計 **8 件まで**です。切り詰める前に次の優先順位で統合します:
 `clipped` → ホスト名 allowlist タグ → リクエストの手動 `tags` → LLM 生成タグ(正規化後に有効な手動タグが残らないときのみ)。
@@ -474,7 +488,7 @@ Jina Reader や要約の失敗は、URL クリップにおいてもエラース�
 | バインディング | 種別 | 説明 |
 | --- | --- | --- |
 | `VAULT` | R2 Bucket | Remotely Save と共用するバケット。 |
-| `AI` | Workers AI | 既定の要約プロバイダ。 |
+| `AI` | Workers AI | 要約と自動タグ生成の既定プロバイダ。 |
 
 ## クライアント
 
