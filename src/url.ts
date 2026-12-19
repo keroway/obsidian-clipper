@@ -2,12 +2,9 @@ import { HTTPException } from 'hono/http-exception'
 
 // どのドメインでも削って安全なパラメータ。
 // いずれも計測専用の命名で、コンテンツの同定に使われることはない。
+// `utm_` で始まるキーは `utm_id` 等も含めて前方一致で削る (#731)。
+const TRACKING_PARAM_PREFIX = 'utm_'
 const TRACKING_PARAMS = new Set([
-  'utm_source',
-  'utm_medium',
-  'utm_campaign',
-  'utm_term',
-  'utm_content',
   'gclid',
   'fbclid',
   'mc_cid',
@@ -98,7 +95,14 @@ export function normalizeUrl(input: string): string {
       // URLSearchParams は先頭の `?` を区切りとして落とすため、`&` を前置して
       // キー自身の `?` (例: `?utm_source`) を保つ (#502)。
       const k = new URLSearchParams(`&${pair}`).keys().next().value
-      return k === undefined || !(TRACKING_PARAMS.has(k) || hostScoped.has(k))
+      return (
+        k === undefined ||
+        !(
+          k.startsWith(TRACKING_PARAM_PREFIX) ||
+          TRACKING_PARAMS.has(k) ||
+          hostScoped.has(k)
+        )
+      )
     })
     if (kept.length !== pairs.length) {
       // search セッターは先頭の `?` を 1 つ除くため、`?` で始まるキーを保つよう前置する
