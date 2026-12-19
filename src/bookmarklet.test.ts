@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import source from '../client/bookmarklet.js?raw'
 
 // ブックマークレットを偽のグローバルで実行し、表示されたトーストを集める
-async function run(status: number, body: string) {
+async function run(status: number, body: string, selection = '') {
   const toasts: { text: string; background: string }[] = []
-  const win = { getSelection: () => '' }
+  const win = { getSelection: () => selection }
   const loc = { href: 'https://example.com/a' }
   const doc = {
     title: 'T',
@@ -108,6 +108,29 @@ describe('bookmarklet の結果表示', () => {
     )
     expect(t[0].text).toBe('Already saved: Inbox/x.md')
     expect(t[0].background).toBe('#dc2626')
+  })
+
+  it('選択範囲がある重複応答は抜粋が未保存であることを示す', async () => {
+    const t = await run(
+      200,
+      '{"ok":false,"duplicate":true,"path":"Inbox/x.md"}',
+      '別の箇所の抜粋',
+    )
+    expect(t).toEqual([
+      {
+        text: 'Already saved (今回の選択範囲は未保存): Inbox/x.md',
+        background: '#dc2626',
+      },
+    ])
+  })
+
+  it('空白だけの選択は重複応答で従来どおりの表示にする', async () => {
+    const t = await run(
+      200,
+      '{"ok":false,"duplicate":true,"path":"Inbox/x.md"}',
+      ' \n ',
+    )
+    expect(t[0].text).toBe('Already saved: Inbox/x.md')
   })
 
   it.each([

@@ -86,7 +86,9 @@
         typeof j.path === 'string' &&
         j.path
       ) {
-        toast('Already saved: ' + j.path, false)
+        // 重複時は本文を書かないので、選択した抜粋は保存されていない (#725)
+        const note = sel.trim() ? ' (今回の選択範囲は未保存)' : ''
+        toast('Already saved' + note + ': ' + j.path, false)
         return
       }
       if (
