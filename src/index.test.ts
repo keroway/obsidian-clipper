@@ -1831,6 +1831,22 @@ describe('parseTagList（#507）', () => {
       parseTagList(['Obsidian', 'Markdown', 'Dataview'].join(eol)),
     ).toEqual(['Obsidian', 'Markdown', 'Dataview'])
   })
+
+  it.each([
+    ['半角カンマ', ','],
+    ['全角カンマ', '，'],
+    ['読点', '、'],
+  ])('%s 区切りの候補を別々のタグとして扱う (#736)', (_name, sep) => {
+    expect(parseTagList(['読書', '技術'].join(sep))).toEqual(['読書', '技術'])
+  })
+
+  it('区切りが混在しても重複排除後の先頭3件を採用する (#736)', () => {
+    expect(parseTagList('読書，技術、読書,開発，余り')).toEqual([
+      '読書',
+      '技術',
+      '開発',
+    ])
+  })
 })
 
 describe('hostTagsFor', () => {
