@@ -379,6 +379,8 @@ Any request whose `Content-Type` does not start with `multipart/form-data` is re
 
 The whole JSON request body is capped at `36 × MAX_TEXT_CLIP_BYTES + 64 KiB` (6 fields × up to 6x expansion from `\uXXXX` escapes; a pre-parse limit) and rejected with `413` while reading, even without `Content-Length` (#237, #337). After parsing, `MAX_TEXT_CLIP_BYTES` is applied separately to each field the clip uses: `url`, `title`, `selection`, `note` and `tags` (all tags combined) for a URL clip. Unused fields (`markdown` / `text`) have no per-field limit and only count toward the whole-body cap.
 
+`MAX_TEXT_CLIP_BYTES` (default 1 MiB) also caps the article body fetched from the URL (the Jina Reader response, or the Markdown returned by Browser Rendering). Unlike an oversized input field, which returns `413`, an article body over the cap is not an error response: if no body can be obtained in the end, the request returns HTTP 200 with `ok: true` and `fetchFailed: true`, and the note keeps the URL and your memo (`note`) without the oversized body.
+
 ##### Tag limits
 
 These apply to `tags` in both URL and text/Markdown clips.
@@ -471,7 +473,7 @@ Jina Reader and summary failures do not change the response to an error status f
 | `INBOX_FOLDER` | `"Inbox"` | Destination folder relative to the vault root. |
 | `ATTACHMENTS_FOLDER` | `"Attachments"` | Destination folder for image clips, relative to the vault root (ADR 0011). If an embed note is requested, the path cannot contain `#` `^` `\|` `[` `]` (returns `400`; for a duplicate image, the existing image's saved path is checked). |
 | `MAX_IMAGE_BYTES` | `"10485760"` | Maximum accepted image size in bytes for image clips (ADR 0011). |
-| `MAX_TEXT_CLIP_BYTES` | `"1048576"` | Maximum accepted size in bytes, shared by the text/markdown clip body and the title/note/selection/tags/url fields of URL and image clips (#176). |
+| `MAX_TEXT_CLIP_BYTES` | `"1048576"` | Maximum accepted size in bytes, shared by the text/markdown clip body and the title/note/selection/tags/url fields of URL and image clips (#176). Also caps the article body fetched for a URL clip; exceeding it there does not return `413` (see [URL clip](#url-clip-content-type-applicationjson-url-present)). |
 | `ENABLE_SUMMARY` | `"true"` | Enables summarization. |
 | `ENABLE_AUTO_TAGS` | `"false"` | Generates LLM tags when the article body exceeds 200 characters (counted in UTF-16 code units, so emoji count as 2) and no valid manual tag remains after normalization (tags that become empty, such as `!!!`, do not count). The legacy name `ENABLE_AUTO_TAG` is read only when `ENABLE_AUTO_TAGS` is unset. The bundled `wrangler.jsonc` sets `ENABLE_AUTO_TAGS`, so change that value rather than adding the legacy name. |
 | `AUTO_TAGS_ALLOWLIST` | `""` | Additional fixed hostname tags, for example `zenn.dev:zenn,github.com:github`. |

@@ -379,6 +379,8 @@ Worker は `Content-Type` とボディの内容によって 3 種類の入力 (A
 
 JSON リクエストボディ全体の上限は `36 × MAX_TEXT_CLIP_BYTES + 64 KiB` (6 フィールド × `\uXXXX` エスケープによる最大 6 倍の膨張を見込んだ受信前の上限) で、`Content-Length` が無くても読み取り中に `413` で拒否されます (#237, #337)。解析後の `MAX_TEXT_CLIP_BYTES` は、そのクリップが使うフィールドに個別に適用されます。URL クリップでは `url`、`title`、`selection`、`note`、`tags` (全タグの合計) です。使わないフィールド (`markdown` / `text`) にはフィールド単位の上限がなく、ボディ全体の上限にだけ数えられます。
 
+`MAX_TEXT_CLIP_BYTES` (既定 1 MiB) は、URL から取得した記事本文 (Jina Reader の応答、または Browser Rendering が返す Markdown) にも適用されます。入力フィールドの超過は `413` になりますが、取得本文の超過はエラー応答にしません。最終的に本文を取得できなかった場合は HTTP 200 で `ok: true`、`fetchFailed: true` を返し、超過した本文は含めず、URL とメモ (`note`) を保存します。
+
 ##### タグの制限
 
 URL クリップとテキスト/Markdown クリップの `tags` に共通です。
@@ -467,7 +469,7 @@ Jina Reader や要約の失敗は、URL クリップにおいてもエラース�
 | `INBOX_FOLDER` | `"Inbox"` | Vault ルートからの保存先フォルダ。 |
 | `ATTACHMENTS_FOLDER` | `"Attachments"` | 画像クリップの保存先フォルダ。Vault ルートからの相対パス (ADR 0011)。埋め込みノートを作る場合、パスに `#` `^` `\|` `[` `]` は使えません (`400` を返します。重複画像では保存済み画像のパスを検査します)。 |
 | `MAX_IMAGE_BYTES` | `"10485760"` | 画像クリップで許可する最大バイト数 (ADR 0011)。 |
-| `MAX_TEXT_CLIP_BYTES` | `"1048576"` | 許可する最大バイト数。テキスト/Markdown クリップの本文と、URL・画像クリップの title/note/selection/tags/url フィールドに共通で適用される (#176)。 |
+| `MAX_TEXT_CLIP_BYTES` | `"1048576"` | 許可する最大バイト数。テキスト/Markdown クリップの本文と、URL・画像クリップの title/note/selection/tags/url フィールドに共通で適用される (#176)。URL クリップで取得した記事本文にも適用され、その超過は `413` になりません ([URL クリップ](#url-クリップ-content-type-applicationjsonurl-あり)を参照)。 |
 | `ENABLE_SUMMARY` | `"true"` | 要約を有効にします。 |
 | `ENABLE_AUTO_TAGS` | `"false"` | 本文が 200 文字(UTF-16 コード単位で数えるため、絵文字は 2 と数えます)を超え、かつ正規化後に有効な手動タグが残らない場合に LLM タグを生成します(`!!!` のように正規化後に空になるタグは数えません)。旧名 `ENABLE_AUTO_TAG` は `ENABLE_AUTO_TAGS` が未設定のときだけ参照します。同梱の `wrangler.jsonc` には `ENABLE_AUTO_TAGS` があるため、旧名を追加せずその値を変更してください。 |
 | `AUTO_TAGS_ALLOWLIST` | `""` | 追加の固定ホスト名タグ。例: `zenn.dev:zenn,github.com:github`。 |
