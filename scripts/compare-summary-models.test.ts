@@ -34,6 +34,25 @@ describe('サンプルファイルの URL 検証 (#537)', () => {
     expect(r.errors[0]).not.toContain('example.invalid/missing-scheme')
     expect(r.errors[1]).toContain('5 行目')
   })
+
+  it('LF・CRLF・CR のどの改行でも件数・順序・不正行の行番号が一致する (#741)', () => {
+    const lines = [
+      '# comment',
+      '',
+      'https://example.invalid/a',
+      'example.invalid/missing-scheme',
+      'https://example.invalid/b',
+    ]
+    for (const eol of ['\n', '\r\n', '\r']) {
+      const r = parseSampleUrls(lines.join(eol) + eol)
+      expect(r.urls).toEqual([
+        'https://example.invalid/a',
+        'https://example.invalid/b',
+      ])
+      expect(r.errors).toHaveLength(1)
+      expect(r.errors[0]).toContain('4 行目')
+    }
+  })
 })
 
 describe('認証情報付き記事 URL の拒否 (#710)', () => {

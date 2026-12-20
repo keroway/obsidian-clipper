@@ -183,7 +183,7 @@ function uniqueUrls(urls: string[]): string[] {
 function parseSampleUrls(text: string): { urls: string[]; errors: string[] } {
   const urls: string[] = []
   const errors: string[] = []
-  for (const [i, line] of text.split('\n').entries()) {
+  for (const [i, line] of text.split(/\r\n|\r|\n/).entries()) {
     const l = line.trim()
     if (!l || l.startsWith('#')) continue
     const href = parseHttpUrl(l)
