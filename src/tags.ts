@@ -175,7 +175,7 @@ export function parseTagList(s: string): string[] {
   const out: string[] = []
   // 返すのは trim 済みの元文字列 (最終的な正規化は mergeTags が行う)。
   // 改行は CR / LF / CRLF のいずれも区切りとする (#553)。CRLF で生じる空要素は下で捨てる。
-  for (const raw of s.split(/[,\r\n、]/)) {
+  for (const raw of s.split(/[,，\r\n、]/)) {
     const n = normalizeTag(raw)
     if (!n || seen.has(n)) continue
     seen.add(n)
