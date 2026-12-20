@@ -8138,6 +8138,93 @@ describe('POST /clip - structured clip event (ADR 0012)', () => {
     }
   })
 
+  it('flags indexFailed in the image clip response and event for corrupted and storage-error, and omits it normally (#742)', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const png = (seed: number) =>
+      new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, seed])
+    const postImg = (name: string, seed: number) => {
+      const form = new FormData()
+      form.set('image', new File([png(seed)], name, { type: 'image/png' }))
+      return SELF.fetch('http://example.com/clip', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${env.SHARED_SECRET}` },
+        body: form,
+      })
+    }
+    const lastEvent = () => {
+      const events = clipEvents(logSpy)
+      return events[events.length - 1]
+    }
+
+    // 正常時は応答にもイベントにも出ない
+    const okRes = await postImg('idx-742-ok.png', 101)
+    const okBody = (await okRes.json()) as Record<string, unknown>
+    expect(okRes.status).toBe(200)
+    expect(okBody.ok).toBe(true)
+    expect(okBody).not.toHaveProperty('indexFailed')
+    expect(okBody).not.toHaveProperty('indexFailReason')
+    expect(lastEvent()).toMatchObject({ kind: 'image', outcome: 'saved' })
+    expect(lastEvent()).not.toHaveProperty('indexFailed')
+    expect(lastEvent()).not.toHaveProperty('indexFailReason')
+
+    const indexKey = 'Inbox/.index/urls.json'
+    const previous = await env.VAULT.get(indexKey)
+    const previousBody = previous ? await previous.text() : null
+    try {
+      // index 破損 → corrupted
+      await env.VAULT.put(indexKey, '{ this is not valid json')
+      const corruptRes = await postImg('idx-742-corrupt.png', 102)
+      expect(corruptRes.status).toBe(200)
+      expect(await corruptRes.json()).toMatchObject({
+        ok: true,
+        indexFailed: true,
+        indexFailReason: 'corrupted',
+      })
+      expect(lastEvent()).toMatchObject({
+        outcome: 'saved',
+        indexFailed: true,
+        indexFailReason: 'corrupted',
+      })
+
+      // index の PUT だけ失敗 → storage-error
+      await env.VAULT.put(indexKey, previousBody ?? '{}')
+      const originalPut = env.VAULT.put.bind(env.VAULT)
+      vi.spyOn(env.VAULT, 'put').mockImplementation(((
+        key: string,
+        value: unknown,
+        options?: unknown,
+      ) => {
+        if (key === indexKey) {
+          throw new Error('simulated R2 PUT unavailable')
+        }
+        // biome-ignore lint/suspicious/noExplicitAny: forwarding to the real R2Bucket.put overload set
+        return (originalPut as any)(key, value, options)
+        // biome-ignore lint/suspicious/noExplicitAny: minimal R2Bucket stub, only put is exercised
+      }) as any)
+      const storageRes = await postImg('idx-742-storage.png', 103)
+      vi.mocked(env.VAULT.put).mockRestore()
+      expect(storageRes.status).toBe(200)
+      expect(await storageRes.json()).toMatchObject({
+        ok: true,
+        indexFailed: true,
+        indexFailReason: 'storage-error',
+      })
+      expect(lastEvent()).toMatchObject({
+        outcome: 'saved',
+        indexFailed: true,
+        indexFailReason: 'storage-error',
+      })
+    } finally {
+      vi.restoreAllMocks()
+      if (previousBody === null) {
+        await env.VAULT.delete(indexKey)
+      } else {
+        await env.VAULT.put(indexKey, previousBody)
+      }
+    }
+  })
+
   it('reports outcome=error with kind=unknown for a rejected request', async () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     const res = await post({ nothing: true })
