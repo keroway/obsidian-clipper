@@ -436,6 +436,13 @@ multipart リクエストの本文全体にも、`MAX_IMAGE_BYTES + 3 × MAX_TEX
 - `image too large`: 本文全体は上限内で、画像ファイル単体が `MAX_IMAGE_BYTES` を超えています。
 - `title too large` / `note too large`: 本文全体は上限内で、そのフィールドが `MAX_TEXT_CLIP_BYTES` を超えています (フィールドごとに判定)。
 
+画像クリップの `tags` フィールドには次の入力上限があります。いずれも何かを保存する前に検査するため、超過すると `413` を返し、**画像も保存されません**。
+
+- 区切り文字を含む文字列全体が UTF-8 で `MAX_TEXT_CLIP_BYTES` バイト以下であること (`tags too large`)。
+- 3 種類の区切り文字すべてで分割した要素が 100 個以下であること (`too many tags`)。末尾の区切り文字の後ろの空要素も数えます。
+
+これらの上限は、ノートに保存するタグを 8 個 (`clipped` を含む) に切り詰める処理とは別です。8 個の上限はエラーを返さず、超過分を切り捨てます。
+
 埋め込みノートを生成した場合、レスポンスには `tags` (上限適用後にノートへ保存した最終リスト) も含まれます。テキストクリップのレスポンスにも常に `tags` が含まれます。
 
 画像は保存できたが埋め込みノートの PUT に失敗した場合、500 ではなく部分成功として `{ ok: true, path, bytes, embedded: false, noteFailed: true }` を返します (保存済み画像の `path` は返り、`notePath` は含まれず、`NOTIFY_WEBHOOK_URL` が設定されていれば失敗通知を送ります)。同じ画像を埋め込み指定付きで再送すると、重複経路でノートが作成されます。その重複経路でもノートの PUT が失敗した場合は、同様に 500 ではなく `{ ok: false, duplicate: true, path, embedded: false, noteFailed: true }` を返し、同じ Webhook 通知を送ります。
