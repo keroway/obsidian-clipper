@@ -1698,7 +1698,21 @@ describe('normalizeTag', () => {
   })
 
   it('strips disallowed symbols', () => {
-    expect(normalizeTag('c++/rust!')).toBe('crust')
+    expect(normalizeTag('c++/rust!')).toBe('c/rust')
+  })
+
+  /// #755: / が削除され、project/alpha が projectalpha になっていた。
+  it.each([
+    ['project/alpha', 'project/alpha'],
+    ['Dev／Rust', 'dev/rust'],
+    ['//a///b//', 'a/b'],
+    ['-a_/_b-', 'a/b'],
+    ['a/***/b', 'a/b'],
+    ['/', ''],
+    [`${'a'.repeat(59)}/b`, 'a'.repeat(59)],
+    [`${'a'.repeat(58)}_/b`, `${'a'.repeat(58)}/b`],
+  ])('keeps the nested tag separator: %s', (input, expected) => {
+    expect(normalizeTag(input)).toBe(expected)
   })
 
   it('trims leading/trailing hyphens and underscores', () => {

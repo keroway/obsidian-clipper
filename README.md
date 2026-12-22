@@ -387,7 +387,7 @@ These apply to `tags` in both URL and text/Markdown clips.
 
 - More than 100 array entries returns `413` (`too many tags`). Non-string entries count toward this limit.
 - A combined UTF-8 size of the string entries above `MAX_TEXT_CLIP_BYTES` returns `413` (`tags too large`).
-- Each tag is then handled on its own, without failing the request. An entry longer than 1000 UTF-16 code units before normalization is discarded. Normalization (NFKC, lowercasing, whitespace to `-`, removal of symbols and emoji) can leave an entry empty, which discards it. A normalized tag is truncated to at most 60 UTF-16 code units. Discarding or shortening a tag this way sends no warning; check `tags` in the response.
+- Each tag is then handled on its own, without failing the request. An entry longer than 1000 UTF-16 code units before normalization is discarded. Normalization (NFKC, lowercasing, whitespace to `-`, removal of symbols and emoji) can leave an entry empty, which discards it. `/` is kept as the separator of Obsidian nested tags (`project/alpha`): repeated `/` are collapsed, leading and trailing `/` are removed, and `-` / `_` are trimmed from each level. A normalized tag is truncated to at most 60 UTF-16 code units. Discarding or shortening a tag this way sends no warning; check `tags` in the response.
 
 When `url` is a non-empty string, the request is a URL clip and any `markdown` / `text` sent along with it is not saved. A non-empty string in either one is reported with a `console.warn` log and, when `NOTIFY_WEBHOOK_URL` is set, a webhook notification (field names only; #671).
 
