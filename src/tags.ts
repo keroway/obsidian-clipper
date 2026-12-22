@@ -43,38 +43,39 @@ export function normalizeTag(input: string): string {
     // 異体字セレクタと囲み記号は結合文字 (\p{M}) だが、残すと不可視の差分になる。
     .replace(/[\p{Me}\p{Variation_Selector}]/gu, '')
     // 文字・数字は言語を問わず残し、記号・絵文字は付随する結合文字ごと落とす (#676)。
-    .replace(/[^\p{L}\p{M}\p{N}・_-]\p{M}*/gu, '')
+    // / は Obsidian のネストタグの区切りなので残す (#755)。
+    .replace(/[^\p{L}\p{M}\p{N}・_/-]\p{M}*/gu, '')
     // 除去で隣り合った基底文字と結合文字を合成し直す。
     .normalize('NFC')
     // 基底文字の無い結合文字は捨てる。
     .replace(/(?<![\p{L}\p{M}\p{N}])\p{M}+/gu, '')
     .replace(/-{2,}/g, '-')
-  // 先頭/末尾の - と _ を除去。正規表現の末尾アンカー繰り返し (ReDoS) を避けるため
-  // 文字単位でトリムする。
-  let start = 0
-  let end = collapsed.length
-  while (
-    start < end &&
-    (collapsed[start] === '-' || collapsed[start] === '_')
-  ) {
-    start++
-  }
-  while (
-    end > start &&
-    (collapsed[end - 1] === '-' || collapsed[end - 1] === '_')
-  ) {
-    end--
-  }
-  const trimmed = collapsed.slice(start, end)
+  // 階層ごとに先頭/末尾の - と _ を除去し、空の階層は詰める。これで連続する /
+  // と先頭/末尾の / も消える。
+  const trimmed = collapsed
+    .split('/')
+    .map(trimSeparators)
+    .filter(Boolean)
+    .join('/')
   if (trimmed.length <= MAX_TAG_LENGTH) return trimmed
-  // 長さ上限で切り詰めた末尾に - / _ が残る場合は、それも取り除く。
+  // 長さ上限で切り詰めた末尾に - / _ や区切りの / が残る場合は、それも取り除く。
   let cut = MAX_TAG_LENGTH
   // サロゲートペア (𠮷 等) の途中では切らない (#676)。
   if ((trimmed.codePointAt(cut - 1) ?? 0) > 0xffff) cut--
-  while (cut > 0 && (trimmed[cut - 1] === '-' || trimmed[cut - 1] === '_')) {
+  while (cut > 0 && '-_/'.includes(trimmed.charAt(cut - 1))) {
     cut--
   }
   return trimmed.slice(0, cut)
+}
+
+// 先頭/末尾の - と _ を除去する。正規表現の末尾アンカー繰り返し (ReDoS) を避けるため
+// 文字単位でトリムする。
+function trimSeparators(s: string): string {
+  let start = 0
+  let end = s.length
+  while (start < end && (s[start] === '-' || s[start] === '_')) start++
+  while (end > start && (s[end - 1] === '-' || s[end - 1] === '_')) end--
+  return s.slice(start, end)
 }
 
 // 複数ソースのタグを正規化 → 重複排除 → 上限で打ち切る。
