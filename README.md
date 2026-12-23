@@ -427,6 +427,8 @@ Saved with `source: text-clip` frontmatter (no `source_url`), under `INBOX_FOLDE
 
 Each field may appear only once. Sending multiple parts with the same name returns `400` and saves nothing.
 
+Image clips do not use `url`, `selection`, `markdown` or `text`. Non-empty values are not saved; the field names are reported in a warning log and the webhook (the image is still saved).
+
 The whole multipart request body is also capped at `MAX_IMAGE_BYTES + 3 × MAX_TEXT_CLIP_BYTES + 8192` bytes (13,639,680 bytes with the defaults). This counts the boundaries, part headers and every field (including unused ones), not just the image. The cap is enforced while reading, even without `Content-Length`, and exceeding it returns `413` (`request body too large`) without saving anything.
 
 The `error` of a `413` tells the cause apart:

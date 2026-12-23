@@ -7839,6 +7839,43 @@ describe('POST /clip - image clip', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
+  it('使わない url/selection/markdown/text は保存せず、フィールド名だけを警告・通知する (#759)', async () => {
+    const testEnv = env as typeof env & { NOTIFY_WEBHOOK_URL?: string }
+    const original = testEnv.NOTIFY_WEBHOOK_URL
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const notified: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      notified.push(String((init as RequestInit | undefined)?.body ?? ''))
+      return new Response('ok', { status: 200 })
+    })
+    testEnv.NOTIFY_WEBHOOK_URL = 'https://webhook.test/notify'
+    try {
+      const res = await postImage(
+        {
+          url: 'https://example.com/SECRET-URL',
+          selection: 'SECRET-SELECTION',
+          markdown: 'SECRET-MARKDOWN',
+          text: 'SECRET-TEXT',
+        },
+        'unused-fields-759.png',
+        pngBytes(190),
+      )
+      expect(res.status).toBe(200)
+      const json = (await res.json()) as { ok: boolean; embedded: boolean }
+      expect(json.ok).toBe(true)
+      expect(json.embedded).toBe(false)
+      const message =
+        'url, selection, markdown, text はこのクリップ種別では使わないため保存しませんでした'
+      const warned = warn.mock.calls.map((c) => String(c[0]))
+      expect(warned).toContain(`clip: ${message}`)
+      expect(notified.some((b) => b.includes(message))).toBe(true)
+      expect(warned.join('\n') + notified.join('\n')).not.toContain('SECRET')
+    } finally {
+      testEnv.NOTIFY_WEBHOOK_URL = original
+      vi.restoreAllMocks()
+    }
+  })
+
   it.each([
     { embed: 'true', warns: true },
     { embed: 'on', warns: true },
