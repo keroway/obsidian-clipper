@@ -4,7 +4,7 @@
  *
  * Issue #16: Workers AI の要約モデルを「同一条件」で比較するための再現可能ハーネス。
  *
- * 本番 Worker (src/index.ts) と同じシステムプロンプト・抜粋上限・max_tokens で、
+ * 本番 Worker (src/llm.ts) と同じシステムプロンプト・抜粋上限・max_tokens・期限で、
  * 候補モデルそれぞれに同じ記事を要約させ、要約文 / レイテンシ / 他言語混入の有無を
  * Markdown 表で出力する。出力をそのまま Issue #5 のコメントに貼れる形にしている。
  *
@@ -36,6 +36,7 @@ import {
   SUMMARY_MAX_CHARS,
   SUMMARY_MAX_TOKENS,
   SUMMARY_SYSTEM_PROMPT,
+  WORKERS_AI_TIMEOUT_MS,
 } from '../src/prompts'
 
 // process / Bun は bun ランタイムが提供する。@types/node を足さずに型だけ最小宣言する。
@@ -281,7 +282,8 @@ async function runModel(
   model: string,
   md: string,
   title: string | undefined,
-  timeoutMs = REQUEST_TIMEOUT_MS,
+  // 本番で要約失敗になる応答を成功と表示しないよう、本番と同じ期限にする (#758)
+  timeoutMs = WORKERS_AI_TIMEOUT_MS,
 ): Promise<ModelResult> {
   const started = Date.now()
   const controller = new AbortController()
@@ -517,7 +519,7 @@ async function buildReport(
   out.push(`- 生成: ${new Date().toISOString()}`)
   out.push(`- 候補モデル: ${models.map((m) => `\`${m}\``).join(', ')}`)
   out.push(
-    `- システムプロンプト / 抜粋上限 / max_tokens は src/index.ts と同一`,
+    `- システムプロンプト / 抜粋上限 / max_tokens / モデル呼び出しの期限は本番と同一 (src/prompts.ts)`,
   )
   out.push('')
 
