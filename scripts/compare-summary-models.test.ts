@@ -657,6 +657,40 @@ describe('通信タイムアウト (#287)', () => {
     }
   })
 
+  it('runModel: 本番の期限 (30 秒) を超える応答は error にする (#758)', async () => {
+    const original = globalThis.fetch
+    vi.useFakeTimers()
+    // 31 秒後に成功応答を返す。期限が先に来れば abort で reject する
+    globalThis.fetch = ((_: unknown, init?: RequestInit) =>
+      new Promise<Response>((resolve, reject) => {
+        init?.signal?.addEventListener('abort', () =>
+          reject(new Error('aborted')),
+        )
+        setTimeout(
+          () =>
+            resolve(
+              new Response(
+                JSON.stringify({
+                  success: true,
+                  result: { response: '要約です。' },
+                }),
+              ),
+            ),
+          31_000,
+        )
+      })) as unknown as typeof fetch
+    try {
+      const pending = runModel('acc', 'tok', 'model', 'body', undefined)
+      await vi.advanceTimersByTimeAsync(31_000)
+      const r = await pending
+      expect(r.error).toBe('timeout after 30000ms')
+      expect(classifyResult(r)).toBe('error')
+    } finally {
+      vi.useRealTimers()
+      globalThis.fetch = original
+    }
+  })
+
   it('取得がタイムアウトしても後続記事の処理を続ける', async () => {
     const report = await buildReport(
       ['https://a.test', 'https://b.test'],

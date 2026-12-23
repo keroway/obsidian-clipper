@@ -6,19 +6,19 @@ import {
   SUMMARY_MAX_CHARS,
   SUMMARY_MAX_TOKENS,
   SUMMARY_SYSTEM_PROMPT,
+  WORKERS_AI_TIMEOUT_MS,
 } from './prompts'
 import { hasValidTag, parseTagList } from './tags'
 
 const ANTHROPIC_DEFAULT_MODEL = 'claude-haiku-4-5-20251001'
 const ANTHROPIC_TIMEOUT_MS = 30_000
-export const WORKERS_AI_TIMEOUT_MS = 30_000
 
 // 成功応答・生成要約のサイズ上限 (#270)。要約は max_tokens=300 で数百〜千数百文字に
 // 収まるため、上限は異常応答 (巨大ノート生成) だけを弾く余裕を持たせた値にする。
 // 超過は throw し、要約は既存のフォールバック/要約失敗通知 (本文保存は継続) に接続する。
 const ANTHROPIC_RESPONSE_MAX_BYTES = 64 * 1024
 
-export { SUMMARY_MAX_CHARS }
+export { SUMMARY_MAX_CHARS, WORKERS_AI_TIMEOUT_MS }
 
 // 本モジュールが自前で組み立てた固定文言の失敗 (#367)。message に外部由来の自由文を
 // 含めないので、そのままログ・Webhook に載せてよい。それ以外の例外 (fetch / JSON.parse /
