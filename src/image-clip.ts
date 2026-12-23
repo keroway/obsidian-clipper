@@ -162,6 +162,26 @@ export async function saveImageClip(
     }
   }
 
+  // JSON 経路が知っているテキストフィールドは画像クリップでは使わないので、内容が
+  // あれば保存しないことをフィールド名だけで知らせる (値は出さない) (#759)。
+  const unusedFields = ['url', 'selection', 'markdown', 'text'].filter((name) =>
+    form.getAll(name).some((v) => v !== ''),
+  )
+  if (unusedFields.length > 0) {
+    const fields = unusedFields.join(', ')
+    console.warn(
+      `clip: ${fields} はこのクリップ種別では使わないため保存しませんでした`,
+    )
+    if (env.NOTIFY_WEBHOOK_URL) {
+      waitUntil(
+        notifyWebhook(
+          env.NOTIFY_WEBHOOK_URL,
+          `[obsidian-clipper] ${fields} はこのクリップ種別では使わないため保存しませんでした: image clip`,
+        ),
+      )
+    }
+  }
+
   // title/note/tags は multipart 経由でも renderNote() にそのまま渡り R2 に
   // 書き込まれるため、text-clip / URL クリップと同じ上限を適用する (#180)。
   const maxFieldBytes = resolveMaxTextClipBytes(env.MAX_TEXT_CLIP_BYTES)
