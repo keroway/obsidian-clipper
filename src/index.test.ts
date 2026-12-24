@@ -6399,6 +6399,35 @@ describe('POST /clip - text/markdown clip', () => {
     expect(content).toContain('> 次の作業')
   })
 
+  it('自動補完したタイトルは 100 コードポイントに切り詰め、本文は変えない (#763)', async () => {
+    const long = '🍣'.repeat(150)
+    const head = '🍣'.repeat(100)
+    for (const payload of [{ text: long }, { text: ' ', note: long }]) {
+      const res = await postJson(payload)
+      expect(res.status).toBe(200)
+      const json = (await res.json()) as { path: string }
+
+      const stored = await env.VAULT.get(json.path)
+      // biome-ignore lint/style/noNonNullAssertion: assertion above guarantees non-null
+      const content = await stored!.text()
+      expect(content).toContain(`source_title: "${head}"\n`)
+      expect(content).toContain(`\n# ${head}\n`)
+      expect(content).toContain(long)
+    }
+  })
+
+  it('明示した title は 100 コードポイントを超えても切り詰めない (#763)', async () => {
+    const title = 'a'.repeat(150)
+    const res = await postJson({ text: 'body', title })
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { path: string }
+
+    const stored = await env.VAULT.get(json.path)
+    // biome-ignore lint/style/noNonNullAssertion: assertion above guarantees non-null
+    const content = await stored!.text()
+    expect(content).toContain(`source_title: "${title}"\n`)
+  })
+
   it('空白だけの title は無視して本文の最初の非空行にフォールバックする (#307)', async () => {
     for (const title of ['   ', '\n\t']) {
       const res = await postJson({ text: 'hello', title })
