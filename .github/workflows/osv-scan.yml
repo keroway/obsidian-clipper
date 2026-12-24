@@ -18,6 +18,6 @@ concurrency:
 
 jobs:
   scan:
-    # SHA は keroway/.github の main（2026-09-07 時点でレビュー済み）に固定。更新手順は
+    # SHA は keroway/.github の main（2026-12-24 時点でレビュー済み）に固定。更新手順は
     # docs/reusable-workflow-sha-pinning.md を参照。
-    uses: keroway/.github/.github/workflows/reusable-osv-scan.yml@f46116661fa12e4ff3911c40970cf0f8510e9823 # v1.0.0
+    uses: keroway/.github/.github/workflows/reusable-osv-scan.yml@9df9d6d88da06573a9bbe542f610921eb689417c # v1.1.0
