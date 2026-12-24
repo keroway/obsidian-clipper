@@ -204,9 +204,8 @@ Filenames use `YYYY-MM-DD_HHMMSS_<slugged-title>_<uniq>.md` with a fixed JST tim
 - A [Cloudflare account](https://dash.cloudflare.com/sign-up)
 - An existing R2 bucket used by Remotely Save for your Obsidian vault
   - Remotely Save encryption must be disabled. The Worker writes plain Markdown directly to R2, so encrypted Remotely Save objects cannot be read by Obsidian in this setup.
-- [Bun](https://bun.sh/) 1.x, or Node.js 22.12.0 or later with npm
-  - Wrangler does not start on Node.js older than 22.12.0. This also applies when you use Bun: if `node` is on your `PATH`, Bun runs Wrangler with it.
-  - Node.js 22.19.0 or later is recommended. The `undici` version that this repository pins through `overrides` declares `>=22.19.0`; 22.12.0 through 22.18.x have not been verified.
+- [Bun](https://bun.sh/) 1.x, or Node.js 22.19.0 or later with npm
+  - Wrangler does not start on Node.js older than 22.19.0. This also applies when you use Bun: if `node` is on your `PATH`, Bun runs Wrangler with it.
 - Optional: a [Jina Reader API key](https://jina.ai/api-dashboard/) for higher rate limits
 - Optional: an [Anthropic API key](https://console.anthropic.com/) for Anthropic summaries
 
