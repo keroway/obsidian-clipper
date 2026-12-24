@@ -6861,6 +6861,30 @@ describe('エラーレスポンスの形（#77）', () => {
   )
 })
 
+describe('CORS preflight（#768）', () => {
+  // ブックマークレットは任意のページから Authorization と JSON の Content-Type を
+  // 付けて POST するため、ブラウザは認証ヘッダーなしの OPTIONS を先に送る。
+  it('OPTIONS /clip が認証なしで通り、POST と必要なヘッダーを許可する', async () => {
+    const res = await SELF.fetch('http://example.com/clip', {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://other.example',
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'authorization,content-type',
+      },
+    })
+    const list = (name: string) =>
+      (res.headers.get(name) ?? '').split(',').map((v) => v.trim())
+
+    expect(res.status).toBe(204)
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*')
+    expect(list('Access-Control-Allow-Methods')).toContain('POST')
+    expect(list('Access-Control-Allow-Headers')).toEqual(
+      expect.arrayContaining(['Authorization', 'Content-Type']),
+    )
+  })
+})
+
 describe('resolveMaxImageBytes', () => {
   // 不正な値でも既定へ倒れる（#77）。env の設定ミスで画像クリップ全体が
   // 壊れるより、既定の 10 MiB で動き続けるほうがよい、という判断の固定。
