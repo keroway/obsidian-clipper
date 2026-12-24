@@ -4,7 +4,7 @@
 import { HTTPException } from 'hono/http-exception'
 import type { Bindings } from './bindings'
 import { hasBodyText, selectBodyText, type TextClipBody } from './clip-input'
-import { makeSlug, renderNote } from './note'
+import { makeSlug, renderNote, truncateByCodePoints } from './note'
 import { mergeTags } from './tags'
 import { jstIso, jstStamp } from './time'
 import { resolveFolder, resolveVaultPrefix } from './vault-path'
@@ -17,6 +17,9 @@ export type TextClipResult = {
 
 // 画像クリップの MAX_IMAGE_BYTES (src/attachment.ts) に相当するサイズ上限 (#176)。
 export const DEFAULT_MAX_TEXT_CLIP_BYTES = 1 * 1024 * 1024 // 1 MiB
+
+// 本文や note から補完するタイトルの上限 (コードポイント数, #763)。
+const AUTO_TITLE_MAX_CODE_POINTS = 100
 
 export function resolveMaxTextClipBytes(raw: string | undefined): number {
   const n = raw ? Number(raw) : Number.NaN
@@ -166,13 +169,18 @@ export async function saveTextClip(
     }
     return undefined
   }
-  const title =
-    payload.title?.trim() ||
+  const autoTitle =
     firstLineOf(bodyText) ||
     payload.note
       ?.split(/\r\n|\r|\n/)
       .find((l) => l.trim().length > 0)
-      ?.trim() ||
+      ?.trim()
+  // 自動補完したタイトルは改行の無い長文だと本文全体になるので切り詰める (#763)。
+  // 明示 title と保存する本文は変えない。
+  const title =
+    payload.title?.trim() ||
+    (autoTitle &&
+      truncateByCodePoints(autoTitle, AUTO_TITLE_MAX_CODE_POINTS).trim()) ||
     undefined
   const slug = makeSlug(title ?? 'note', 'note')
   const uniq = crypto.randomUUID().slice(0, 8)
