@@ -110,6 +110,14 @@ export function normalizeUrl(input: string): string {
       u.search = kept.every((pair) => pair === '') ? '' : `?${kept.join('&')}`
     }
   }
+  // `:~:` 以降は fragment directive (WICG Text Fragments) で、記事の同定に使われない。
+  // 手前の通常アンカーは残し、何も残らなければ `#` ごと消す (#764)
+  const directiveStart = u.hash.indexOf(':~:')
+  if (directiveStart !== -1) {
+    const anchor = u.hash.slice(0, directiveStart)
+    // セッターに '#' を渡すと空のフラグメントが残るため、'' にする
+    u.hash = anchor === '#' ? '' : anchor
+  }
   // 空のフラグメント (`/a#`) は hash が '' でも `#` が残るので、セッターで消して
   // フラグメントなしの URL と同じキーに揃える。値のあるアンカーは維持する (#635)
   if (u.hash === '') {

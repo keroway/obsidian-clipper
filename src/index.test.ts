@@ -227,6 +227,21 @@ describe('normalizeUrl', () => {
     )
   })
 
+  it('drops the text fragment directive but keeps the anchor (#764)', () => {
+    expect(normalizeUrl('https://example.com/a#:~:text=hello')).toBe(
+      'https://example.com/a',
+    )
+    expect(normalizeUrl('https://example.com/a?q=1#:~:text=hello')).toBe(
+      'https://example.com/a?q=1',
+    )
+    expect(normalizeUrl('https://example.com/a#section:~:text=hello')).toBe(
+      'https://example.com/a#section',
+    )
+    expect(normalizeUrl('https://example.com/a#/route:~:text=hello')).toBe(
+      'https://example.com/a#/route',
+    )
+  })
+
   it('strips gclid', () => {
     const input = 'https://example.com/page?gclid=abc123&q=hello'
     expect(normalizeUrl(input)).toBe('https://example.com/page?q=hello')
