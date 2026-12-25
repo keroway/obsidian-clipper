@@ -842,6 +842,23 @@ describe('不正 UTF-8 の拒否 (#401)', () => {
     })
   })
 
+  it.each([
+    [299, undefined],
+    [300, 'response truncated (max_tokens)'],
+  ])(
+    'runModel: completion_tokens=%i の判定は本番と同じ (#778)',
+    async (used, error) => {
+      const body = JSON.stringify({
+        success: true,
+        result: { response: '要約', usage: { completion_tokens: used } },
+      })
+      await withFetch(new Response(body, { status: 200 }), async () => {
+        const r = await runModel('acc', 'tok', 'model', 'body', undefined)
+        expect(r.error).toBe(error)
+      })
+    },
+  )
+
   it('runModel: 日本語・絵文字・明示的な U+FFFD は受理する', async () => {
     const res = new Response(modelBody('要約 😀 �'), { status: 200 })
     await withFetch(res, async () => {

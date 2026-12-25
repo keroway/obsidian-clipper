@@ -34,6 +34,7 @@ import {
 } from '../src/jina-body'
 import {
   buildSummaryUserPrompt,
+  isWorkersAiTruncated,
   SUMMARY_MAX_CHARS,
   SUMMARY_MAX_TOKENS,
   SUMMARY_SYSTEM_PROMPT,
@@ -331,7 +332,7 @@ async function runModel(
     }
     const data = JSON.parse(raw) as {
       success?: boolean
-      result?: { response?: unknown }
+      result?: { response?: unknown; usage?: { completion_tokens?: unknown } }
       errors?: Array<{ code?: number | string; message?: string }>
     }
     // 本文の読み取り・解析完了までを計測区間とし、成功/APIエラー/例外で揃える (#282)
@@ -350,6 +351,16 @@ async function runModel(
       const prefix = httpError ?? `api success=false (http ${res.status})`
       const msg = [prefix, apiDetail].filter(Boolean).join(': ')
       return { model, summary: '', latencyMs, foreign: [], error: msg }
+    }
+    // 本番 (src/llm.ts) と同じく、出力上限で打ち切られた応答は受理しない (#778)
+    if (isWorkersAiTruncated(data.result?.usage, SUMMARY_MAX_TOKENS)) {
+      return {
+        model,
+        summary: '',
+        latencyMs,
+        foreign: [],
+        error: 'response truncated (max_tokens)',
+      }
     }
     // 本番 (src/llm.ts) と同じく、非文字列の response は要約として受理しない (#285)
     const response = data.result?.response

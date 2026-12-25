@@ -38,8 +38,10 @@ import {
 import { notifyWebhook, WEBHOOK_TIMEOUT_MS } from './notify'
 import { buildClipEvent } from './observe'
 import {
+  AUTO_TAG_MAX_TOKENS,
   buildSummaryUserPrompt,
   SUMMARY_EXCERPT_LIMIT,
+  SUMMARY_MAX_TOKENS,
   SUMMARY_TITLE_LIMIT,
 } from './prompts'
 import {
@@ -3697,6 +3699,32 @@ describe('generateTags', () => {
     }
   }
 
+  // #778: usage が無い応答 (上のテスト群) と上限未満の応答は従来どおり受理する。
+  it.each([
+    ['summary', summarizeWithProvider, SUMMARY_MAX_TOKENS],
+    ['tags', generateTags, AUTO_TAG_MAX_TOKENS],
+  ] as const)(
+    'accepts %s below max_tokens and rejects it at max_tokens (#778)',
+    async (_label, call, maxTokens) => {
+      const run = vi.fn()
+      const testEnv = { AI: { run } } as unknown as Bindings
+
+      run.mockResolvedValueOnce({
+        response: 'alpha',
+        usage: { completion_tokens: maxTokens - 1 },
+      })
+      await expect(call(testEnv, 'body text', 'Title')).resolves.toBeTruthy()
+
+      run.mockResolvedValueOnce({
+        response: 'alpha',
+        usage: { completion_tokens: maxTokens },
+      })
+      await expect(call(testEnv, 'body text', 'Title')).rejects.toThrow(
+        'workers-ai response truncated (max_tokens)',
+      )
+    },
+  )
+
   it('uses workers-ai when SUMMARY_PROVIDER is unset', async () => {
     const { env: testEnv, run } = workersAiEnv('tag1, tag2')
     const tags = await generateTags(testEnv, 'body text', 'Title')
@@ -5291,6 +5319,57 @@ describe('POST /clip - auto tagging', () => {
       ).toBe(true)
     } finally {
       testEnv.NOTIFY_WEBHOOK_URL = original.notify
+      testEnv.ENABLE_AUTO_TAGS = original.autoTags
+      testEnv.AI = original.ai
+    }
+  })
+
+  /// #778: Workers AI の応答が出力上限に達したら、要約・タグとも失敗として返す。
+  it('reports summaryFailed and tagsFailed when workers-ai hits max_tokens (#778)', async () => {
+    const testEnv = env as typeof env & {
+      ENABLE_SUMMARY?: string
+      ENABLE_AUTO_TAGS?: string
+      AI: unknown
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(`Title: T\n\n${'Body content here. '.repeat(20)}`, {
+          status: 200,
+        }),
+    )
+
+    const original = {
+      summary: testEnv.ENABLE_SUMMARY,
+      autoTags: testEnv.ENABLE_AUTO_TAGS,
+      ai: testEnv.AI,
+    }
+    testEnv.ENABLE_SUMMARY = 'true'
+    testEnv.ENABLE_AUTO_TAGS = 'true'
+    testEnv.AI = {
+      run: async (_model: string, input: { max_tokens: number }) => ({
+        response: 'alpha, beta',
+        usage: { completion_tokens: input.max_tokens },
+      }),
+    } as unknown as typeof testEnv.AI
+    try {
+      const res = await SELF.fetch('http://example.com/clip', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${env.SHARED_SECRET}`,
+        },
+        body: JSON.stringify({
+          url: 'https://unknown-host-xyz.example/a/truncated-778',
+        }),
+      })
+      expect(res.status).toBe(200)
+      expect(await res.json()).toMatchObject({
+        ok: true,
+        summaryFailed: true,
+        tagsFailed: true,
+      })
+    } finally {
+      testEnv.ENABLE_SUMMARY = original.summary
       testEnv.ENABLE_AUTO_TAGS = original.autoTags
       testEnv.AI = original.ai
     }

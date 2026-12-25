@@ -1,8 +1,10 @@
 import type { Bindings } from './bindings'
 import { readTextWithLimit, releaseBody } from './bounded-body'
 import {
+  AUTO_TAG_MAX_TOKENS,
   AUTO_TAG_SYSTEM_PROMPT,
   buildSummaryUserPrompt,
+  isWorkersAiTruncated,
   SUMMARY_MAX_CHARS,
   SUMMARY_MAX_TOKENS,
   SUMMARY_SYSTEM_PROMPT,
@@ -57,6 +59,18 @@ const LONE_SURROGATE_RE =
 function assertWellFormed(provider: string, text: string): void {
   if (LONE_SURROGATE_RE.test(text)) {
     throw new LlmFailure(`${provider} response contains lone surrogate`)
+  }
+}
+
+type WorkersAiResult = {
+  response?: unknown
+  usage?: { completion_tokens?: unknown }
+}
+
+// 打ち切られた未完の要約・タグを成功扱いにしない (Anthropic 経路の #458 と対称, #778)。
+function assertNotTruncated(r: WorkersAiResult, maxTokens: number): void {
+  if (isWorkersAiTruncated(r?.usage, maxTokens)) {
+    throw new LlmFailure('workers-ai response truncated (max_tokens)')
   }
 }
 
@@ -171,7 +185,8 @@ async function summarize(
       } as never,
     ),
     'summarize',
-  )) as { response?: unknown }
+  )) as WorkersAiResult
+  assertNotTruncated(r, SUMMARY_MAX_TOKENS)
   const response = r?.response
   if (response === undefined || response === null) return ''
   if (typeof response !== 'string') {
@@ -215,7 +230,7 @@ export async function generateTags(
         env.ANTHROPIC_MODEL || ANTHROPIC_DEFAULT_MODEL,
         AUTO_TAG_SYSTEM_PROMPT,
         userPrompt,
-        60,
+        AUTO_TAG_MAX_TOKENS,
       )
       const tags = parseTagList(text)
       if (!hasValidTag(tags))
@@ -240,11 +255,12 @@ export async function generateTags(
           { role: 'system', content: AUTO_TAG_SYSTEM_PROMPT },
           { role: 'user', content: userPrompt },
         ],
-        max_tokens: 60,
+        max_tokens: AUTO_TAG_MAX_TOKENS,
       } as never,
     ),
     'auto-tag',
-  )) as { response?: unknown }
+  )) as WorkersAiResult
+  assertNotTruncated(r, AUTO_TAG_MAX_TOKENS)
   const response = r?.response
   if (
     response !== undefined &&
