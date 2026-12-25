@@ -2280,6 +2280,38 @@ describe('fetchArticle', () => {
     expect(r.err).toBeUndefined()
   })
 
+  it('sends the account-scoped authenticated POST to browser-rendering (#775)', async () => {
+    const brCalls: { url: string; init?: RequestInit }[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const u = input.toString()
+      if (u.startsWith('https://r.jina.ai/')) {
+        return new Response('busy', {
+          status: 503,
+          headers: { 'retry-after': '0' },
+        })
+      }
+      brCalls.push({ url: u, init })
+      return new Response(JSON.stringify({ success: true, result: 'BR.' }), {
+        status: 200,
+      })
+    })
+
+    await fetchArticle('https://example.com/req', brEnv)
+
+    expect(brCalls).toHaveLength(1)
+    expect(brCalls[0]?.url).toBe(
+      'https://api.cloudflare.com/client/v4/accounts/acc-123/browser-rendering/markdown',
+    )
+    expect(brCalls[0]?.init?.method).toBe('POST')
+    expect(brCalls[0]?.init?.headers).toEqual({
+      Authorization: 'Bearer br-token',
+      'content-type': 'application/json',
+    })
+    expect(brCalls[0]?.init?.body).toBe(
+      JSON.stringify({ url: 'https://example.com/req' }),
+    )
+  })
+
   it('does not take a Title line in browser-rendering markdown as the title (#552)', async () => {
     const markdown = '# Heading\n\n```\nTitle: Example record\n```\n'
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
