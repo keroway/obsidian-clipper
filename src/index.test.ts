@@ -2725,6 +2725,50 @@ describe('fetchArticle', () => {
     }
   })
 
+  it('treats a jina target error warning as a fetch failure without fallback (#777)', async () => {
+    for (const [status, eol] of [
+      [404, '\n'],
+      [403, '\r\n'],
+      [503, '\n'],
+    ] as const) {
+      const body = [
+        'Title: Not Found',
+        '',
+        'URL Source: https://example.com/missing',
+        '',
+        `Warning: Target URL returned error ${status}: Error`,
+        '',
+        'Markdown Content:',
+        'error page body',
+      ].join(eol)
+      const spy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(async () => new Response(body, { status: 200 }))
+      const r = await fetchArticle('https://example.com/missing', brEnv)
+      expect(r.md).toBe('')
+      expect(r.err).toBe(`jina target error ${status}`)
+      expect(spy).toHaveBeenCalledTimes(1)
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('keeps a jina response that only mentions the target error in the article (#777)', async () => {
+    const warning = 'Warning: Target URL returned error 404: Not Found'
+    for (const body of [
+      `Title: T\n\nURL Source: https://example.com/a\n\nMarkdown Content:\n${warning}`,
+      `Intro paragraph.\n\nURL Source: x\n${warning}\nMarkdown Content:\nBody`,
+      `${warning}\n\nBody without Jina metadata`,
+    ]) {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(
+        async () => new Response(body, { status: 200 }),
+      )
+      const r = await fetchArticle('https://example.com/a', jinaOnlyEnv)
+      expect(r.err).toBeUndefined()
+      expect(r.md).toBe(body)
+      vi.restoreAllMocks()
+    }
+  })
+
   it('keeps a jina response that has real content after Markdown Content (#498)', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(
       async () =>

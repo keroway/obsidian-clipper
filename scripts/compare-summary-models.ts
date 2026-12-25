@@ -28,6 +28,7 @@
 import { readTextWithLimit, releaseBody } from '../src/bounded-body'
 import {
   extractJinaTitle,
+  findJinaTargetError,
   isHashRoute,
   isJinaHeaderOnly,
 } from '../src/jina-body'
@@ -259,6 +260,11 @@ async function fetchMarkdown(
       throw new Error(
         `jina response too large (> ${JINA_RESPONSE_MAX_BYTES} bytes)`,
       )
+    }
+    // 本番と同じく、対象ページのエラー応答は取得失敗にする (#777)
+    const targetStatus = findJinaTargetError(raw)
+    if (targetStatus !== undefined) {
+      throw new Error(`jina target error ${targetStatus}`)
     }
     // 本番 (src/fetch-article.ts) と同じく、ヘッダーのみの応答も空本文として扱う (#503)
     // trim は空判定にだけ使い、本文は先頭インデントを保つため原文を返す (#525)

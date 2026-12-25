@@ -22,6 +22,28 @@ export function isJinaHeaderOnly(md: string): boolean {
 }
 
 /**
+ * Jina Reader は対象ページが 2xx/3xx 以外でも自身は成功応答を返し、本文の前に
+ * `Warning: Target URL returned error <code>` を付ける。エラーページを記事として
+ * 保存しないため、その code を返す (#777)。本文中の同じ文字列には反応しないよう、
+ * `URL Source:` を持つラベル行だけのメタデータ部に限って探す。
+ *
+ * 本番と比較スクリプトで共有する。
+ */
+export function findJinaTargetError(body: string): number | undefined {
+  const md = body.replace(/\r\n?/g, '\n')
+  const sep = md.match(/^Markdown Content:[ \t]*$/m)
+  if (sep?.index === undefined) return undefined
+  const head = md.slice(0, sep.index)
+  const headerLine = /^[A-Za-z][A-Za-z ]*:/
+  const isMetadata =
+    head.split('\n').every((l) => l.trim() === '' || headerLine.test(l)) &&
+    /^URL Source:/m.test(head)
+  if (!isMetadata) return undefined
+  const m = head.match(/^Warning: Target URL returned error (\d{3})\b/m)
+  return m ? Number(m[1]) : undefined
+}
+
+/**
  * `https://r.jina.ai/<URL>` の連結では `#` 以降が r.jina.ai 向け URL のフラグメントに
  * なり送信されない (RFC 9110 7.1)。ハッシュルートはルートページが返るので使えない (#664)。
  * 本番と比較スクリプトで共有する (#689)。

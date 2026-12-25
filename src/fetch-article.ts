@@ -4,7 +4,12 @@ import {
   readTextWithLimit,
   releaseBody,
 } from './bounded-body'
-import { extractJinaTitle, isHashRoute, isJinaHeaderOnly } from './jina-body'
+import {
+  extractJinaTitle,
+  findJinaTargetError,
+  isHashRoute,
+  isJinaHeaderOnly,
+} from './jina-body'
 import { DEFAULT_MAX_TEXT_CLIP_BYTES } from './text-clip'
 import { hostname } from './url'
 
@@ -112,6 +117,15 @@ export async function fetchArticle(
           }
           if (md === null) {
             lastErr = bodyTooLargeMessage(maxBytes)
+            retryableFailure = false
+            break
+          }
+          const targetStatus = findJinaTargetError(md)
+          if (targetStatus !== undefined) {
+            // エラーページは保存しない (#777)。429/503 でもフォールバックしない:
+            // Browser Rendering の /markdown 応答からは対象の status が分からず、
+            // 同じエラーページが成功扱いになりうる (ADR 0007)。
+            lastErr = `jina target error ${targetStatus}`
             retryableFailure = false
             break
           }

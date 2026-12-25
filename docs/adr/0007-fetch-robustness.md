@@ -61,6 +61,15 @@ Browser Rendering が設定されていれば 429/503 の有無に関係なく�
 通常のアンカー (`#section`) は従来どおり。Browser Rendering が実際にハッシュルートを
 描画できるかは未確認。
 
+### 追記: 対象ページのエラー応答 (#777)
+
+Jina Reader は対象ページが 2xx/3xx 以外でも自身は成功応答を返し、メタデータ部に
+`Warning: Target URL returned error <code>` を付ける。この応答は本文取得失敗
+(`jina target error <code>`) とし、エラーページの本文は保存しない。
+`<code>` が 429/503 でもリトライも Browser Rendering へのフォールバックもしない。
+`/markdown` の応答からは対象の status が分からず、同じエラーページが成功扱いで
+保存されうるため。
+
 ## Consequences
 
 - 取得成功率が上がり、本文空ノートが減る。一方で失敗時は最大
