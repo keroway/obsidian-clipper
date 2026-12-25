@@ -3820,6 +3820,83 @@ describe('generateTags', () => {
   )
 })
 
+// ─────────────────── モデル指定の反映（#771） ───────────────────
+
+describe('SUMMARY_MODEL / ANTHROPIC_MODEL の反映（#771）', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  // 要約とタグ生成は別々にモデル名を参照するので、両方の経路を同じ条件で通す。
+  const calls = [
+    ['summarizeWithProvider', summarizeWithProvider],
+    ['generateTags', generateTags],
+  ] as const
+
+  describe.each(calls)('%s', (_name, call) => {
+    const DEFAULT_WORKERS_AI_MODEL = '@cf/meta/llama-3.1-8b-instruct-fp8'
+    const DEFAULT_ANTHROPIC_MODEL = 'claude-haiku-4-5-20251001'
+
+    it.each([
+      ['指定あり', '@cf/test/custom-model', '@cf/test/custom-model'],
+      ['未指定', undefined, DEFAULT_WORKERS_AI_MODEL],
+      ['空文字', '', DEFAULT_WORKERS_AI_MODEL],
+    ])(
+      'env.AI.run に渡すモデル: SUMMARY_MODEL %s',
+      async (_label, model, expected) => {
+        const run = vi.fn(async () => ({ response: 'tag1' }))
+        const testEnv = {
+          SUMMARY_MODEL: model,
+          AI: { run },
+        } as unknown as Bindings
+
+        await call(testEnv, 'body text', 'Title')
+
+        expect(run).toHaveBeenCalledExactlyOnceWith(expected, expect.anything())
+      },
+    )
+
+    it.each([
+      ['指定あり', 'claude-test-model', 'claude-test-model'],
+      ['未指定', undefined, DEFAULT_ANTHROPIC_MODEL],
+      ['空文字', '', DEFAULT_ANTHROPIC_MODEL],
+    ])(
+      'Anthropic リクエストのヘッダーと model: ANTHROPIC_MODEL %s',
+      async (_label, model, expected) => {
+        const fetchSpy = vi
+          .spyOn(globalThis, 'fetch')
+          .mockImplementation(
+            async () =>
+              new Response(
+                JSON.stringify({ content: [{ type: 'text', text: 'tag1' }] }),
+                { status: 200 },
+              ),
+          )
+        const run = vi.fn()
+        const testEnv = {
+          SUMMARY_PROVIDER: 'anthropic',
+          ANTHROPIC_API_KEY: 'sk-test',
+          ANTHROPIC_MODEL: model,
+          AI: { run },
+        } as unknown as Bindings
+
+        await call(testEnv, 'body text', 'Title')
+
+        expect(fetchSpy).toHaveBeenCalledTimes(1)
+        const [url, init] = fetchSpy.mock.calls[0]
+        expect(String(url)).toBe('https://api.anthropic.com/v1/messages')
+        const headers = new Headers(init?.headers)
+        expect(headers.get('x-api-key')).toBe('sk-test')
+        expect(headers.get('anthropic-version')).toBe('2023-06-01')
+        expect(JSON.parse(String(init?.body))).toMatchObject({
+          model: expected,
+        })
+        expect(run).not.toHaveBeenCalled()
+      },
+    )
+  })
+})
+
 // ─────────────────── Workers AI の待機期限（#249） ───────────────────
 
 describe('Workers AI の待機期限（#249）', () => {
