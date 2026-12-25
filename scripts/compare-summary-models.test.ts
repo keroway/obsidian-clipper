@@ -485,6 +485,22 @@ describe('fetchMarkdown', () => {
     }
   })
 
+  it('対象ページのエラー警告がある応答を取得失敗にする (#777)', async () => {
+    const original = globalThis.fetch
+    globalThis.fetch = (async () =>
+      new Response(
+        'Title: Not Found\n\nURL Source: https://example.com/missing\n\nWarning: Target URL returned error 404: Not Found\n\nMarkdown Content:\nerror page',
+        { status: 200 },
+      )) as unknown as typeof fetch
+    try {
+      await expect(fetchMarkdown('https://example.invalid')).rejects.toThrow(
+        'jina target error 404',
+      )
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
   it('ラベル行だけのプレーン本文は受理する (#627)', async () => {
     const original = globalThis.fetch
     const text = 'Status: ready\nMarkdown Content:\n'
