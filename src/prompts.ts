@@ -6,6 +6,18 @@
 // モデルのコンテキストに収めるため先頭を切り出す上限
 export const SUMMARY_EXCERPT_LIMIT = 6000
 export const SUMMARY_MAX_TOKENS = 300
+export const AUTO_TAG_MAX_TOKENS = 60
+
+// Workers AI の応答には finish_reason が無いため、出力トークン数が上限に達したら
+// 打ち切りとみなす (#778)。上限ちょうどで自然に終わった応答も打ち切り扱いになるが、
+// 途中で切れた文を保存するより失敗を通知する方を選ぶ。usage が無い応答は判定しない。
+export function isWorkersAiTruncated(
+  usage: { completion_tokens?: unknown } | null | undefined,
+  maxTokens: number,
+): boolean {
+  const used = usage?.completion_tokens
+  return typeof used === 'number' && used >= maxTokens
+}
 
 // 生成要約の文字数上限 (#270)。本番 (src/llm.ts) と比較スクリプトで共有する (#303)。
 export const SUMMARY_MAX_CHARS = 4000
