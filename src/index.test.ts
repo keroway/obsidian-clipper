@@ -8447,3 +8447,139 @@ describe('POST /clip - structured clip event (ADR 0012)', () => {
     expect(events[0]).toMatchObject({ kind: 'text', outcome: 'saved' })
   })
 })
+
+// README の Browser Rendering の節と ADR 0007 は、取得経路が R2 の
+// customMetadata.via に残ると案内している。本文にも応答にも出ない値なので、
+// 保存したオブジェクトを読み出して固定する (#772)。
+describe('R2 customMetadata（#772）', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const post = async (init: RequestInit) => {
+    const res = await SELF.fetch('http://example.com/clip', {
+      method: 'POST',
+      ...init,
+    })
+    expect(res.status).toBe(200)
+    return (await res.json()) as { path: string }
+  }
+
+  const postJson = (body: unknown) =>
+    post({
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${env.SHARED_SECRET}`,
+      },
+      body: JSON.stringify(body),
+    })
+
+  const metadataOf = async (path: string) =>
+    (await env.VAULT.head(path))?.customMetadata
+
+  const jinaBusy = () =>
+    new Response('busy', { status: 503, headers: { 'retry-after': '0' } })
+  const jinaOk = () => new Response('Title: Meta\n\nBody.', { status: 200 })
+
+  it('URL クリップは source / 正規化後の url / via=jina を記録する', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jinaOk())
+
+    const { path } = await postJson({
+      url: 'https://example.com/meta-772-jina?utm_source=x&id=1',
+    })
+
+    expect(await metadataOf(path)).toEqual({
+      source: 'obsidian-clipper',
+      url: 'https://example.com/meta-772-jina?id=1',
+      via: 'jina',
+    })
+  })
+
+  it('リトライ後に成功した場合は via=jina-retry を記録する', async () => {
+    let calls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      ++calls === 1 ? jinaBusy() : jinaOk(),
+    )
+
+    const url = 'https://example.com/meta-772-retry'
+    const { path } = await postJson({ url })
+
+    expect(await metadataOf(path)).toEqual({
+      source: 'obsidian-clipper',
+      url,
+      via: 'jina-retry',
+    })
+  })
+
+  it('フォールバックで取得した場合は via=browser-rendering を記録する', async () => {
+    const testEnv = env as typeof env & {
+      CF_ACCOUNT_ID?: string
+      BROWSER_RENDERING_API_TOKEN?: string
+    }
+    const original = {
+      account: testEnv.CF_ACCOUNT_ID,
+      token: testEnv.BROWSER_RENDERING_API_TOKEN,
+    }
+    testEnv.CF_ACCOUNT_ID = 'acc-772'
+    testEnv.BROWSER_RENDERING_API_TOKEN = 'br-772'
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+      input.toString().startsWith('https://r.jina.ai/')
+        ? jinaBusy()
+        : new Response(JSON.stringify({ success: true, result: 'Body.' })),
+    )
+    try {
+      const url = 'https://example.com/meta-772-br'
+      const { path } = await postJson({ url })
+
+      expect(await metadataOf(path)).toEqual({
+        source: 'obsidian-clipper',
+        url,
+        via: 'browser-rendering',
+      })
+    } finally {
+      testEnv.CF_ACCOUNT_ID = original.account
+      testEnv.BROWSER_RENDERING_API_TOKEN = original.token
+    }
+  })
+
+  it('本文取得に失敗した場合は via キーを付けない', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => new Response('nope', { status: 404 }),
+    )
+
+    const url = 'https://example.com/meta-772-failed'
+    const { path } = await postJson({ url })
+
+    expect(await metadataOf(path)).toStrictEqual({
+      source: 'obsidian-clipper',
+      url,
+    })
+  })
+
+  it('テキストクリップは source / kind=text を記録する', async () => {
+    const { path } = await postJson({ text: 'metadata 772' })
+
+    expect(await metadataOf(path)).toEqual({
+      source: 'obsidian-clipper',
+      kind: 'text',
+    })
+  })
+
+  it('画像本体は source / kind=image を記録する', async () => {
+    const form = new FormData()
+    const png = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x07, 0x07, 0x02,
+    ])
+    form.set('image', new File([png], 'meta-772.png', { type: 'image/png' }))
+
+    const { path } = await post({
+      headers: { Authorization: `Bearer ${env.SHARED_SECRET}` },
+      body: form,
+    })
+
+    expect(await metadataOf(path)).toEqual({
+      source: 'obsidian-clipper',
+      kind: 'image',
+    })
+  })
+})
