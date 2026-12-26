@@ -398,7 +398,7 @@ URL クリップとテキスト/Markdown クリップの `tags` に共通です�
 | --- | --- | --- | --- |
 | `markdown` | `string` | `markdown`/`text` のいずれか | Markdown 本文。`## 本文` 配下にそのまま埋め込まれます (`MAX_TEXT_CLIP_BYTES`、既定 1 MiB まで)。 |
 | `text` | `string` | `markdown`/`text` のいずれか | プレーンテキスト本文 (`markdown` が無いか空白だけで、`text` に空白以外の内容がある場合に使用。上限は `markdown` と同じ)。 |
-| `title` | `string` | いいえ | 明示的なタイトル。未指定時は本文の最初の非空行、次に note にフォールバックします (`markdown` では先頭の frontmatter・区切り線・コードフェンス行を飛ばします)。自動補完したタイトルは 100 コードポイントに切り詰め、明示したタイトルはそのまま使います (`MAX_TEXT_CLIP_BYTES` まで; #178)。 |
+| `title` | `string` | いいえ | 明示的なタイトル。前後の空白は除去します。未指定または除去後に空の場合は、本文の最初の非空行、次に note にフォールバックします (`markdown` では先頭の frontmatter・区切り線・コードフェンス行を飛ばします)。100 コードポイントへの切り詰めは自動補完したタイトルだけに適用します。明示したタイトルは切り詰めませんが、上限は `MAX_TEXT_CLIP_BYTES` バイトです (#178)。 |
 | `note` | `string` | いいえ | ユーザーメモ。`> [!note]` callout として保存されます (`MAX_TEXT_CLIP_BYTES` まで; #178)。 |
 | `tags` | `string[]` | いいえ | 追加タグ。`clipped` と統合されます (URL/本文取得を行わないため、ホスト名/LLM タグは付きません)。[タグの制限](#タグの制限)が適用されます。 |
 
