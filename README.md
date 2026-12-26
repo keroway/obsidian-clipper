@@ -376,7 +376,7 @@ Any request whose `Content-Type` does not start with `multipart/form-data` is re
 | `note` | `string` | No | User note. Saved as a `> [!note]` callout (up to `MAX_TEXT_CLIP_BYTES`; #178). |
 | `tags` | `string[]` | No | Additional tags merged with `clipped`, allowlist tags, and optional LLM tags. The request accepts up to 100 entries (101 or more returns `413`; #237); after normalization and merging, at most 8 tags, including `clipped`, appear in the response and the saved note. See [Tag limits](#tag-limits). |
 
-The whole JSON request body is capped at `36 × MAX_TEXT_CLIP_BYTES + 64 KiB` (6 fields × up to 6x expansion from `\uXXXX` escapes; a pre-parse limit) and rejected with `413` while reading, even without `Content-Length` (#237, #337). After parsing, `MAX_TEXT_CLIP_BYTES` is applied separately to each field the clip uses: `url`, `title`, `selection`, `note` and `tags` (all tags combined) for a URL clip. Unused fields (`markdown` / `text`) have no per-field limit and only count toward the whole-body cap.
+The whole JSON request body is capped at `36 × MAX_TEXT_CLIP_BYTES + 64 KiB` (6 fields × up to 6x expansion from `\uXXXX` escapes; a pre-parse limit) and rejected with `413` while reading, even without `Content-Length` (#237, #337). After parsing, `MAX_TEXT_CLIP_BYTES` is applied separately to each field the clip uses: `url`, `title`, `selection`, `note` and `tags` (all tags combined) for a URL clip. Unused fields (`markdown` / `text` / `image` / `embed`) have no per-field limit and only count toward the whole-body cap.
 
 `MAX_TEXT_CLIP_BYTES` (default 1 MiB) also caps the article body fetched from the URL (the Jina Reader response, or the Markdown returned by Browser Rendering). Unlike an oversized input field, which returns `413`, an article body over the cap is not an error response: if no body can be obtained in the end, the request returns HTTP 200 with `ok: true` and `fetchFailed: true`, and the note keeps the URL and your memo (`note`) without the oversized body.
 
@@ -388,7 +388,7 @@ These apply to `tags` in both URL and text/Markdown clips.
 - A combined UTF-8 size of the string entries above `MAX_TEXT_CLIP_BYTES` returns `413` (`tags too large`).
 - Each tag is then handled on its own, without failing the request. An entry longer than 1000 UTF-16 code units before normalization is discarded. Normalization (NFKC, lowercasing, whitespace to `-`, removal of symbols and emoji) can leave an entry empty, which discards it. `/` is kept as the separator of Obsidian nested tags (`project/alpha`): repeated `/` are collapsed, leading and trailing `/` are removed, and `-` / `_` are trimmed from each level. A normalized tag is truncated to at most 60 UTF-16 code units. Discarding or shortening a tag this way sends no warning; check `tags` in the response.
 
-When `url` is a non-empty string, the request is a URL clip and any `markdown` / `text` sent along with it is not saved. A non-empty string in either one is reported with a `console.warn` log and, when `NOTIFY_WEBHOOK_URL` is set, a webhook notification (field names only; #671).
+When `url` is a non-empty string, the request is a URL clip and any `markdown` / `text` / `image` / `embed` sent along with it is not saved (`image` / `embed` belong to image clips only). A non-empty string in any of them is reported with a `console.warn` log and, when `NOTIFY_WEBHOOK_URL` is set, a webhook notification (field names only; #671).
 
 Saved with `source: web-clip` frontmatter, under `INBOX_FOLDER`.
 
@@ -402,7 +402,7 @@ Saved with `source: web-clip` frontmatter, under `INBOX_FOLDER`.
 | `note` | `string` | No | User note. Saved as a `> [!note]` callout (up to `MAX_TEXT_CLIP_BYTES`; #178). |
 | `tags` | `string[]` | No | Additional tags merged with `clipped`. No host/LLM tags (no URL/article fetch). [Tag limits](#tag-limits) apply. |
 
-The whole-body cap is the same as for URL clips. After parsing, `MAX_TEXT_CLIP_BYTES` applies to the `markdown` or `text` selected as the body, `title`, `note` and `tags` (all tags combined). Unused fields (the unselected `markdown` / `text`, and `selection`) are not checked individually and only count toward the whole-body cap.
+The whole-body cap is the same as for URL clips. After parsing, `MAX_TEXT_CLIP_BYTES` applies to the `markdown` or `text` selected as the body, `title`, `note` and `tags` (all tags combined). Unused fields (the unselected `markdown` / `text`, `selection`, `image` and `embed`) are not checked individually and only count toward the whole-body cap. A non-empty string in `selection`, `image` or `embed` is not saved and is reported with a `console.warn` log and, when `NOTIFY_WEBHOOK_URL` is set, a webhook notification (field names only; #671, #782).
 
 Body selection and acceptance rules:
 

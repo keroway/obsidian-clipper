@@ -18,14 +18,14 @@ export type TextClipBody = {
 }
 
 // `droppedTags` は「tags に不正な値が含まれていて捨てた」ことを示す (#75)。
-// `droppedFields` は url/title/note/selection/markdown/text のうち、非文字列値が
+// `droppedFields` は url/title/note/selection/markdown/text/image/embed のうち、非文字列値が
 // 来て捨てられたフィールド名の一覧 (#209, url はテキストクリップのみ #666。
-// 判定された種別が使わない markdown/text/selection も含む #692)。
+// 判定された種別が使わない markdown/text/selection/image/embed も含む #692, #782)。
 // 正規化して処理を続けるが、黙って捨てると送信側は気づけないため呼び出し側で
 // 警告できるようにする。
 // `unusedFields` は判定された種別が使わないのに非空文字列が来て、保存されないフィールド名の一覧
 // (URL クリップの markdown/text、テキストクリップの selection, #671。
-// テキストクリップで markdown に負けた text, #683)。
+// テキストクリップで markdown に負けた text, #683。両種別の image/embed, #782)。
 export type ClassifiedJsonBody =
   | {
       kind: 'url'
@@ -142,7 +142,12 @@ export function classifyJsonBody(body: unknown): ClassifiedJsonBody | null {
       },
       droppedTags: dropped,
       droppedFields,
-      unusedFields: unusedStringFields(b, ['markdown', 'text'], droppedFields),
+      // image / embed は画像クリップ (multipart) 専用なので、JSON では保存されない (#782)。
+      unusedFields: unusedStringFields(
+        b,
+        ['markdown', 'text', 'image', 'embed'],
+        droppedFields,
+      ),
     }
   }
   // 空白だけの markdown/text は、空白でない note がある場合に限り text クリップとして
@@ -170,7 +175,11 @@ export function classifyJsonBody(body: unknown): ClassifiedJsonBody | null {
       // text は保存されない (#683)。
       unusedFields: [
         ...(hasBodyText(b.markdown) && hasBodyText(b.text) ? ['text'] : []),
-        ...unusedStringFields(b, ['selection'], droppedFields),
+        ...unusedStringFields(
+          b,
+          ['selection', 'image', 'embed'],
+          droppedFields,
+        ),
       ],
     }
   }
