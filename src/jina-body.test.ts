@@ -1,5 +1,31 @@
 import { describe, expect, it } from 'vitest'
-import { extractJinaTitle } from './jina-body'
+import { extractJinaTitle, isJinaHeaderOnly } from './jina-body'
+
+describe('isJinaHeaderOnly (#790)', () => {
+  it.each([
+    ['LF', '\n'],
+    ['CRLF', '\r\n'],
+    ['CR', '\r'],
+  ])('treats %s as a line break before the separator', (_name, eol) => {
+    expect(
+      isJinaHeaderOnly(
+        ['Title: T', 'Actual article text', 'Markdown Content:'].join(eol),
+      ),
+    ).toBe(false)
+    expect(
+      isJinaHeaderOnly(
+        [
+          'Title: T',
+          '',
+          'URL Source: https://example.com/a',
+          '',
+          'Markdown Content:',
+          '',
+        ].join(eol),
+      ),
+    ).toBe(true)
+  })
+})
 
 describe('extractJinaTitle (#512)', () => {
   it('takes the Title header', () => {
