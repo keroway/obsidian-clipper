@@ -235,7 +235,7 @@ bunx wrangler login
 
 Set `bucket_name` to the same R2 bucket used by Remotely Save.
 
-If your vault uses a prefix in the bucket, set `VAULT_PREFIX` to a value such as `"MyVault/"`. A missing trailing slash is added automatically. Use at most one trailing slash: extra ones are kept in the key (`MyVault//Inbox/...`) and only logged as a warning. Fixing the setting does not move files already saved under the old keys. If no prefix is used, leave it as `""`.
+If your vault uses a prefix in the bucket, set `VAULT_PREFIX` to a value such as `"MyVault/"`. A missing trailing slash is added automatically. Use at most one trailing slash: extra ones are kept in the key (`MyVault//Inbox/...`) and only logged as a warning. The same applies to consecutive slashes inside `VAULT_PREFIX`, `INBOX_FOLDER`, or `ATTACHMENTS_FOLDER`. Fixing the setting does not move files already saved under the old keys. If no prefix is used, leave it as `""`.
 
 You can confirm the bucket and folder in Obsidian under Remotely Save settings for S3-compatible storage.
 
