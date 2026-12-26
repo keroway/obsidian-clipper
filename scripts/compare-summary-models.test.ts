@@ -1437,6 +1437,42 @@ describe('buildReport', () => {
     )
   })
 
+  it('本番の要約対象外の入力を取得失敗と区別し、モデル数で二重計上せず数える (#797)', async () => {
+    const bodies: Record<string, string> = {
+      at: 'a'.repeat(200),
+      over: 'a'.repeat(201),
+      // 絵文字は UTF-16 で 2 単位なので 101 個 = 202 単位は対象外にしない
+      emoji: '😀'.repeat(101),
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const body = bodies[input.split('/').at(-1) ?? '']
+        return body === undefined
+          ? new Response('', { status: 503 })
+          : new Response(body)
+      }),
+    )
+    const runModel = vi.fn(async (model: string) => okResult(model, '要約'))
+    try {
+      const report = await buildReport(
+        ['at', 'over', 'emoji', 'fail'].map((p) => `https://example.com/${p}`),
+        ['model-a', 'model-b'],
+        { fetchMarkdown: (url) => fetchMarkdown(url), runModel },
+      )
+
+      expect(report).toContain('- 本文取得失敗: 1/4')
+      expect(report).toContain(
+        '- 本番の要約対象外 (本文 200 文字以下, UTF-16 コード単位): 1/3 (分母は取得成功件数。下表の集計に含む)',
+      )
+      // 対象外の入力もモデルに渡し、集計に含める
+      expect(runModel).toHaveBeenCalledTimes(6)
+      expect(report).toMatch(/\| `model-a` \| 3\/4 \| 1 \| 0 \| 0 \| 3 \|/)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('モデルの重複指定を一意化し、二重実行と負の未実行件数を防ぐ (#299)', async () => {
     const runModel = vi.fn(async (model: string) => okResult(model, '要約'))
     const report = await buildReport(

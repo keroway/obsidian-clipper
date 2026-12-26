@@ -37,6 +37,7 @@ import {
   isWorkersAiTruncated,
   SUMMARY_MAX_CHARS,
   SUMMARY_MAX_TOKENS,
+  SUMMARY_MIN_BODY_CHARS,
   SUMMARY_SYSTEM_PROMPT,
   WORKERS_AI_TIMEOUT_MS,
 } from '../src/prompts'
@@ -543,6 +544,8 @@ async function buildReport(
   const agg = new Map<string, ModelAggregate>()
   for (const m of models) agg.set(m, newAggregate())
   let fetchFailures = 0
+  // 本番では要約しない短い入力も比較には含めるため、件数を別に示す (#797)
+  let belowSummaryLength = 0
 
   for (const url of urls) {
     console.error(`fetching: ${url}`)
@@ -561,6 +564,7 @@ async function buildReport(
       out.push('')
       continue
     }
+    if (md.length <= SUMMARY_MIN_BODY_CHARS) belowSummaryLength++
     // 本番 (src/fetch-article.ts) と同じ抽出 (メタデータ部限定, #512 / 空の Title 行, #280)
     const title = extractJinaTitle(md)
 
@@ -603,6 +607,9 @@ async function buildReport(
   out.push('## 集計')
   out.push('')
   out.push(`- 本文取得失敗: ${fetchFailures}/${urls.length}`)
+  out.push(
+    `- 本番の要約対象外 (本文 ${SUMMARY_MIN_BODY_CHARS} 文字以下, UTF-16 コード単位): ${belowSummaryLength}/${urls.length - fetchFailures} (分母は取得成功件数。下表の集計に含む)`,
+  )
   const allInconclusive = models.every(
     (m) => (agg.get(m) as ModelAggregate).validEvaluated === 0,
   )

@@ -56,6 +56,7 @@ import { multipartTextPartsAreValidUtf8 } from './multipart-utf8'
 import { makeSlug, renderNote } from './note'
 import { notifyWebhook } from './notify'
 import { buildClipEvent, type ClipDetails, logClipEvent } from './observe'
+import { SUMMARY_MIN_BODY_CHARS } from './prompts'
 import {
   autoTagsEnabled,
   hasValidTag,
@@ -353,7 +354,8 @@ async function handleUrlClip(c: AppContext, payload: UrlClipBody) {
   // 要約とタグ生成は互いに依存しない (受け入れ条件 #35: タグ生成は手動タグ 0 件のみ判定)。
   const hostTags = hostTagsFor(url, c.env)
   const manualTags = payload.tags ?? []
-  const wantSummary = isTrueVar(c.env.ENABLE_SUMMARY) && articleMd.length > 200
+  const wantSummary =
+    isTrueVar(c.env.ENABLE_SUMMARY) && articleMd.length > SUMMARY_MIN_BODY_CHARS
   const wantTags =
     autoTagsEnabled(c.env) && !hasValidTag(manualTags) && articleMd.length > 200
 
