@@ -39,9 +39,11 @@ import { notifyWebhook, WEBHOOK_TIMEOUT_MS } from './notify'
 import { buildClipEvent } from './observe'
 import {
   AUTO_TAG_MAX_TOKENS,
+  AUTO_TAG_SYSTEM_PROMPT,
   buildSummaryUserPrompt,
   SUMMARY_EXCERPT_LIMIT,
   SUMMARY_MAX_TOKENS,
+  SUMMARY_SYSTEM_PROMPT,
   SUMMARY_TITLE_LIMIT,
 } from './prompts'
 import {
@@ -4025,6 +4027,78 @@ describe('SUMMARY_MODEL / ANTHROPIC_MODEL の反映（#771）', () => {
         expect(run).not.toHaveBeenCalled()
       },
     )
+  })
+})
+
+// ─────────────────── LLM への送信内容（#785） ───────────────────
+
+describe('LLM に渡すプロンプトと本文（#785）', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const BODY = '記事本文の目印テキスト'
+  const TITLE = '記事タイトルの目印'
+
+  describe.each([
+    [
+      'summarizeWithProvider',
+      summarizeWithProvider,
+      SUMMARY_SYSTEM_PROMPT,
+      SUMMARY_MAX_TOKENS,
+    ],
+    ['generateTags', generateTags, AUTO_TAG_SYSTEM_PROMPT, AUTO_TAG_MAX_TOKENS],
+  ] as const)('%s', (_name, call, systemPrompt, maxTokens) => {
+    // 期待値を関数の戻り値だけにすると、組み立て側が本文を落としても一致するため、
+    // 本文とタイトルが含まれることも別に確認する。
+    const userPrompt = buildSummaryUserPrompt(BODY, TITLE)
+
+    it('workers-ai: system / user / max_tokens を渡す', async () => {
+      expect(userPrompt).toContain(BODY)
+      expect(userPrompt).toContain(TITLE)
+      const run = vi.fn(async () => ({ response: 'tag1' }))
+      const testEnv = { AI: { run } } as unknown as Bindings
+
+      await call(testEnv, BODY, TITLE)
+
+      expect(run).toHaveBeenCalledExactlyOnceWith(expect.any(String), {
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        max_tokens: maxTokens,
+      })
+    })
+
+    it('anthropic: system / messages / max_tokens を渡す', async () => {
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(
+          async () =>
+            new Response(
+              JSON.stringify({ content: [{ type: 'text', text: 'tag1' }] }),
+              { status: 200 },
+            ),
+        )
+      const run = vi.fn()
+      const testEnv = {
+        SUMMARY_PROVIDER: 'anthropic',
+        ANTHROPIC_API_KEY: 'sk-test',
+        AI: { run },
+      } as unknown as Bindings
+
+      await call(testEnv, BODY, TITLE)
+
+      expect(fetchSpy).toHaveBeenCalledTimes(1)
+      const [, init] = fetchSpy.mock.calls[0]
+      expect(JSON.parse(String(init?.body))).toEqual({
+        model: expect.any(String),
+        max_tokens: maxTokens,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: userPrompt }],
+      })
+      expect(run).not.toHaveBeenCalled()
+    })
   })
 })
 
