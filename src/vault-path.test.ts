@@ -45,6 +45,40 @@ describe('resolveVaultPrefix の末尾スラッシュ重複 (#694)', () => {
   })
 })
 
+describe('設定値の途中の連続スラッシュ (#789)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('VAULT_PREFIX: キーは変えず、呼び出しごとに 1 回、設定値を含まない警告を出す', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(resolveVaultPrefix('Work//Vault')).toBe('Work//Vault/')
+    expect(resolveVaultPrefix('/Work//Vault//')).toBe('Work//Vault//')
+    expect(warn).toHaveBeenCalledTimes(2)
+    for (const call of warn.mock.calls) {
+      expect(call.join(' ')).not.toContain('Work')
+    }
+  })
+
+  it('INBOX_FOLDER / ATTACHMENTS_FOLDER: キーは変えず、設定値を含まない警告を出す', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(resolveFolder('/Reads//Inbox/', 'Inbox')).toBe('Reads//Inbox')
+    expect(resolveFolder('Files///Img', 'Attachments')).toBe('Files///Img')
+    expect(warn).toHaveBeenCalledTimes(2)
+    for (const call of warn.mock.calls) {
+      expect(call.join(' ')).not.toMatch(/Reads|Files|Img/)
+    }
+  })
+
+  it('正常な階層と前後のスラッシュだけなら警告しない', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(resolveVaultPrefix('//Work/Vault/')).toBe('Work/Vault/')
+    expect(resolveFolder('//Reads/Inbox//', 'Inbox')).toBe('Reads/Inbox')
+    expect(resolveFolder('///', 'Inbox')).toBe('Inbox')
+    expect(warn).not.toHaveBeenCalled()
+  })
+})
+
 describe('resolveFolder (#415)', () => {
   it('前後スラッシュを除去する', () => {
     expect(resolveFolder('/Inbox/', 'X')).toBe('Inbox')

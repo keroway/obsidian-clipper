@@ -11,17 +11,23 @@ export function resolveFolder(
   fallback: string,
 ): string {
   const trimmed = (raw || '').replace(/^\/+|\/+$/g, '')
+  // 途中の重複は削らず警告のみ (#789、理由は resolveVaultPrefix と同じ)。
+  if (trimmed.includes('//')) {
+    console.warn(
+      'INBOX_FOLDER or ATTACHMENTS_FOLDER has consecutive slashes; R2 keys will contain "//".',
+    )
+  }
   return trimmed === '' ? fallback : trimmed
 }
 
 export function resolveVaultPrefix(raw: string | undefined): string {
   const trimmed = (raw || '').replace(/^\/+/, '')
   if (trimmed === '') return ''
-  // 重複した末尾スラッシュは削らない (既存ノートと urls.json の参照先が黙って変わるため)。
-  // 設定値はログに載せない (#694)。
-  if (trimmed.endsWith('//')) {
+  // 重複したスラッシュは末尾も途中も削らない (既存ノートと urls.json の参照先が黙って変わるため)。
+  // 設定値はログに載せない (#694, #789)。
+  if (trimmed.includes('//')) {
     console.warn(
-      'VAULT_PREFIX has multiple trailing slashes; R2 keys will contain "//". Use at most one trailing slash.',
+      'VAULT_PREFIX has consecutive slashes; R2 keys will contain "//". Use single slashes and at most one trailing slash.',
     )
   }
   return trimmed.endsWith('/') ? trimmed : `${trimmed}/`

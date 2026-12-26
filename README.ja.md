@@ -235,7 +235,7 @@ bunx wrangler login
 
 `bucket_name` を Remotely Save と同じ R2 バケット名に変更します。
 
-バケット内で Vault prefix を使っている場合は、`VAULT_PREFIX` に `"MyVault/"` のような値を設定します。末尾スラッシュが無くても自動で補完されます。末尾スラッシュは 1 個までにしてください。2 個以上はキーにそのまま残り (`MyVault//Inbox/...`)、警告ログを出すだけです。設定を直しても、以前のキーに保存済みのファイルは移動しません。prefix を使っていない場合は `""` のままにします。
+バケット内で Vault prefix を使っている場合は、`VAULT_PREFIX` に `"MyVault/"` のような値を設定します。末尾スラッシュが無くても自動で補完されます。末尾スラッシュは 1 個までにしてください。2 個以上はキーにそのまま残り (`MyVault//Inbox/...`)、警告ログを出すだけです。`VAULT_PREFIX`・`INBOX_FOLDER`・`ATTACHMENTS_FOLDER` の途中にある連続スラッシュも同じ扱いです。設定を直しても、以前のキーに保存済みのファイルは移動しません。prefix を使っていない場合は `""` のままにします。
 
 バケット名やフォルダは Obsidian の Remotely Save 設定の S3-compatible storage で確認できます。
 
