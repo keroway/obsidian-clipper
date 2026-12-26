@@ -19,6 +19,10 @@ export function isWorkersAiTruncated(
   return typeof used === 'number' && used >= maxTokens
 }
 
+// 本番は本文がこの長さ (UTF-16 コード単位) を超えるときだけ要約する。
+// 比較スクリプトは対象外の入力件数をレポートに示すため共有する (#797)。
+export const SUMMARY_MIN_BODY_CHARS = 200
+
 // 生成要約の文字数上限 (#270)。本番 (src/llm.ts) と比較スクリプトで共有する (#303)。
 export const SUMMARY_MAX_CHARS = 4000
 
