@@ -424,9 +424,9 @@ Saved with `source: text-clip` frontmatter (no `source_url`), under `INBOX_FOLDE
 | `tags` | text field | No | Tags for the optional embed note, separated by commas (`,`), Japanese commas (`、`) or full-width commas (`，`). |
 | `embed` | text field | No | Set to `1` (or supply `title`/`note`/`tags`) to also generate a companion note in `INBOX_FOLDER` embedding the image with `![[...]]`. Omitted by default — only the image is saved. |
 
-Each field may appear only once. Sending multiple parts with the same name returns `400` and saves nothing.
+`image`, `embed`, `title`, `note` and `tags` may each appear only once. Sending multiple parts with the same one of these names returns `400` and saves nothing.
 
-Image clips do not use `url`, `selection`, `markdown` or `text`. Non-empty values are not saved; the field names are reported in a warning log and the webhook (the image is still saved).
+Image clips do not use `url`, `selection`, `markdown` or `text`. Non-empty values are not saved; the field names are reported in a warning log and the webhook (the image is still saved). Repeating one of these four parts is not an error by itself.
 
 The whole multipart request body is also capped at `MAX_IMAGE_BYTES + 3 × MAX_TEXT_CLIP_BYTES + 8192` bytes (13,639,680 bytes with the defaults). This counts the boundaries, part headers and every field (including unused ones), not just the image. The cap is enforced while reading, even without `Content-Length`, and exceeding it returns `413` (`request body too large`) without saving anything.
 
