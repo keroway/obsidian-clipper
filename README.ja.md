@@ -376,7 +376,7 @@ Worker は `Content-Type` とボディの内容によって 3 種類の入力 (A
 | `note` | `string` | いいえ | ユーザーメモ。`> [!note]` callout として保存されます (`MAX_TEXT_CLIP_BYTES` まで; #178)。 |
 | `tags` | `string[]` | いいえ | 追加タグ。`clipped`、allowlist タグ、任意の LLM タグと統合されます。リクエストで指定できるのは最大 100 件で (101 件以上は `413`; #237)、正規化・統合後に応答とノートへ載るのは `clipped` を含めて最大 8 件です。[タグの制限](#タグの制限)も参照してください。 |
 
-JSON リクエストボディ全体の上限は `36 × MAX_TEXT_CLIP_BYTES + 64 KiB` (6 フィールド × `\uXXXX` エスケープによる最大 6 倍の膨張を見込んだ受信前の上限) で、`Content-Length` が無くても読み取り中に `413` で拒否されます (#237, #337)。解析後の `MAX_TEXT_CLIP_BYTES` は、そのクリップが使うフィールドに個別に適用されます。URL クリップでは `url`、`title`、`selection`、`note`、`tags` (全タグの合計) です。使わないフィールド (`markdown` / `text`) にはフィールド単位の上限がなく、ボディ全体の上限にだけ数えられます。
+JSON リクエストボディ全体の上限は `36 × MAX_TEXT_CLIP_BYTES + 64 KiB` (6 フィールド × `\uXXXX` エスケープによる最大 6 倍の膨張を見込んだ受信前の上限) で、`Content-Length` が無くても読み取り中に `413` で拒否されます (#237, #337)。解析後の `MAX_TEXT_CLIP_BYTES` は、そのクリップが使うフィールドに個別に適用されます。URL クリップでは `url`、`title`、`selection`、`note`、`tags` (全タグの合計) です。使わないフィールド (`markdown` / `text` / `image` / `embed`) にはフィールド単位の上限がなく、ボディ全体の上限にだけ数えられます。
 
 `MAX_TEXT_CLIP_BYTES` (既定 1 MiB) は、URL から取得した記事本文 (Jina Reader の応答、または Browser Rendering が返す Markdown) にも適用されます。入力フィールドの超過は `413` になりますが、取得本文の超過はエラー応答にしません。最終的に本文を取得できなかった場合は HTTP 200 で `ok: true`、`fetchFailed: true` を返し、超過した本文は含めず、URL とメモ (`note`) を保存します。
 
@@ -388,7 +388,7 @@ URL クリップとテキスト/Markdown クリップの `tags` に共通です�
 - 文字列要素の UTF-8 バイト数の合計が `MAX_TEXT_CLIP_BYTES` を超えると `413` (`tags too large`) です。
 - その後は要素ごとに処理し、リクエストは失敗にしません。正規化前の長さが UTF-16 で 1000 単位を超える要素は捨てます。正規化 (NFKC、小文字化、空白の `-` への置換、記号と絵文字の除去) の結果が空になる要素も捨てます。`/` は Obsidian のネストタグ (`project/alpha`) の区切りとして残します。連続する `/` は 1 つにまとめ、先頭と末尾の `/` は除き、各階層の前後の `-` `_` も除きます。正規化後のタグは UTF-16 で最大 60 単位に切り詰めます。この棄却や切り詰めは通知しないので、応答の `tags` で確認してください。
 
-`url` が空でない文字列なら URL クリップになり、併せて送った `markdown` / `text` は保存されません。どちらかが空でない文字列の場合は `console.warn` を出し、`NOTIFY_WEBHOOK_URL` を設定していれば Webhook でも通知します (フィールド名のみ; #671)。
+`url` が空でない文字列なら URL クリップになり、併せて送った `markdown` / `text` / `image` / `embed` は保存されません (`image` / `embed` は画像クリップ専用です)。いずれかが空でない文字列の場合は `console.warn` を出し、`NOTIFY_WEBHOOK_URL` を設定していれば Webhook でも通知します (フィールド名のみ; #671)。
 
 `source: web-clip` frontmatter で `INBOX_FOLDER` 配下に保存されます。
 
@@ -402,7 +402,7 @@ URL クリップとテキスト/Markdown クリップの `tags` に共通です�
 | `note` | `string` | いいえ | ユーザーメモ。`> [!note]` callout として保存されます (`MAX_TEXT_CLIP_BYTES` まで; #178)。 |
 | `tags` | `string[]` | いいえ | 追加タグ。`clipped` と統合されます (URL/本文取得を行わないため、ホスト名/LLM タグは付きません)。[タグの制限](#タグの制限)が適用されます。 |
 
-ボディ全体の上限は URL クリップと同じです。解析後の `MAX_TEXT_CLIP_BYTES` は、本文として選んだ `markdown` または `text`、`title`、`note`、`tags` (全タグの合計) に適用されます。使わないフィールド (選ばれなかった `markdown` / `text` と `selection`) は個別には検査せず、ボディ全体の上限にだけ数えます。
+ボディ全体の上限は URL クリップと同じです。解析後の `MAX_TEXT_CLIP_BYTES` は、本文として選んだ `markdown` または `text`、`title`、`note`、`tags` (全タグの合計) に適用されます。使わないフィールド (選ばれなかった `markdown` / `text`、`selection`、`image`、`embed`) は個別には検査せず、ボディ全体の上限にだけ数えます。`selection` / `image` / `embed` に空でない文字列があると、保存せずに `console.warn` を出し、`NOTIFY_WEBHOOK_URL` を設定していれば Webhook でも通知します (フィールド名のみ; #671, #782)。
 
 本文の選択と受理の条件:
 

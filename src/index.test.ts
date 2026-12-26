@@ -973,6 +973,33 @@ describe('classifyJsonBody', () => {
     }
   })
 
+  it.each([
+    { kind: 'url', base: { url: 'https://example.com/a' } },
+    { kind: 'text', base: { text: 'memo' } },
+  ])(
+    '$kind クリップの image / embed は型に応じて unusedFields か droppedFields に積む (#782)',
+    ({ kind, base }) => {
+      const used = classifyJsonBody({ ...base, image: 'a.png', embed: '1' })
+      expect(used?.kind).toBe(kind)
+      expect(used?.unusedFields).toEqual(['image', 'embed'])
+      expect(used?.droppedFields).toEqual([])
+
+      const invalid = classifyJsonBody({ ...base, image: 1, embed: true })
+      expect(invalid?.unusedFields).toEqual([])
+      expect(invalid?.droppedFields).toEqual(['image', 'embed'])
+
+      for (const empty of ['', null, undefined]) {
+        const result = classifyJsonBody({
+          ...base,
+          image: empty,
+          embed: empty,
+        })
+        expect(result?.unusedFields).toEqual([])
+        expect(result?.droppedFields).toEqual([])
+      }
+    },
+  )
+
   it('markdown と text の両方に本文があるときは text を unusedFields に積む (#683)', () => {
     const result = classifyJsonBody({ markdown: '採用', text: '不採用' })
 
