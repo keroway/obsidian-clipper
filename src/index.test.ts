@@ -5880,12 +5880,34 @@ describe('POST /clip - auto tagging', () => {
 
   /// #621: 縮退フラグと縮退通知は workers-ai への縮退が成功した場合だけ出す。
   /// 両プロバイダが失敗した場合は失敗フラグと失敗通知だけになる。
-  it.each([
-    { name: 'succeeds', aiResponse: 'example', ok: true },
-    { name: 'fails', aiResponse: '', ok: false },
-  ])(
-    'marks summary/tags fallback only when workers-ai $name (#621)',
-    async ({ name, aiResponse, ok }) => {
+  /// #796: Anthropic を呼ばない設定ミス (キー未設定 / 未知のプロバイダ名) も同じ扱い。
+  it.each(
+    [
+      {
+        cause: 'anthropic-error',
+        provider: 'anthropic',
+        apiKey: 'test-key',
+        reason: 'anthropic 503',
+      },
+      {
+        cause: 'missing-key',
+        provider: 'anthropic',
+        apiKey: '',
+        reason: 'api key not set',
+      },
+      {
+        cause: 'unknown-provider',
+        provider: 'antropic',
+        apiKey: 'test-key',
+        reason: 'unknown provider',
+      },
+    ].flatMap((c) => [
+      { ...c, name: 'succeeds', aiResponse: 'example', ok: true },
+      { ...c, name: 'fails', aiResponse: '', ok: false },
+    ]),
+  )(
+    'marks summary/tags fallback only when workers-ai $name after $cause (#621, #796)',
+    async ({ cause, provider, apiKey, reason, name, aiResponse, ok }) => {
       const testEnv = env as typeof env & {
         NOTIFY_WEBHOOK_URL?: string
         ENABLE_SUMMARY?: string
@@ -5926,8 +5948,8 @@ describe('POST /clip - auto tagging', () => {
       testEnv.NOTIFY_WEBHOOK_URL = 'https://webhook.test/notify'
       testEnv.ENABLE_SUMMARY = 'true'
       testEnv.ENABLE_AUTO_TAGS = 'true'
-      testEnv.SUMMARY_PROVIDER = 'anthropic'
-      testEnv.ANTHROPIC_API_KEY = 'test-key'
+      testEnv.SUMMARY_PROVIDER = provider
+      testEnv.ANTHROPIC_API_KEY = apiKey
       try {
         const res = await SELF.fetch('http://example.com/clip', {
           method: 'POST',
@@ -5936,7 +5958,7 @@ describe('POST /clip - auto tagging', () => {
             Authorization: `Bearer ${env.SHARED_SECRET}`,
           },
           body: JSON.stringify({
-            url: `https://unknown-host-xyz.example/a/fallback-621-${name}`,
+            url: `https://unknown-host-xyz.example/a/fallback-621-${cause}-${name}`,
           }),
         })
         expect(res.status).toBe(200)
@@ -5950,6 +5972,7 @@ describe('POST /clip - auto tagging', () => {
         const count = (s: string) =>
           notified.filter((b) => b.includes(s)).length
         expect(count('プロバイダ縮退')).toBe(ok ? 2 : 0)
+        expect(count(`(${reason})`)).toBe(ok ? 2 : 0)
         expect(count('要約失敗')).toBe(ok ? 0 : 1)
         expect(count('タグ生成失敗')).toBe(ok ? 0 : 1)
       } finally {
