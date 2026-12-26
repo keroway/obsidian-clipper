@@ -644,7 +644,11 @@ Workers Logs (`observability.enabled = true` in `wrangler.jsonc`). Fields:
 `event` (`clip`), `kind` (`url`/`text`/`image`/`unknown`), `outcome`
 (`saved`/`duplicate`/`error`), `status`, `durationMs`, and for URL clips `host`,
 `fetchVia`, `fetchFailed`, `summaryFailed`, `tagsFailed`, `summaryFallback` /
-`tagsFallback` (Anthropic failed and the Workers AI fallback succeeded), for image
+`tagsFallback` (the Workers AI fallback succeeded, either after an Anthropic call
+failed or because of a misconfiguration that skips Anthropic:
+`SUMMARY_PROVIDER=anthropic` without `ANTHROPIC_API_KEY`, or an unknown
+`SUMMARY_PROVIDER` value; the flags alone do not tell these apart. If Workers AI
+also fails, only the matching `*Failed` field is set), for image
 clips `noteFailed` (the embed note could not be written), and (URL/image)
 `indexFailed` / `indexFailReason`. URL paths/queries, titles, bodies, tags and
 credentials are never logged.
