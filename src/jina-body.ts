@@ -6,13 +6,15 @@
  * 本番 (src/fetch-article.ts) と比較スクリプト (scripts/compare-summary-models.ts)
  * で共有する (#503)。
  */
-export function isJinaHeaderOnly(md: string): boolean {
-  const m = md.match(/^Markdown Content:[ \t]*(?:\r?\n|$)/m)
+export function isJinaHeaderOnly(body: string): boolean {
+  // 単独 CR も行境界にする。区切りの検出と行分割で改行の扱いを揃える (#790)。
+  const md = body.replace(/\r\n?/g, '\n')
+  const m = md.match(/^Markdown Content:[ \t]*$/m)
   if (!m || m.index === undefined) return false
   const head = md.slice(0, m.index)
   const headerLine = /^[A-Za-z][A-Za-z ]*:/
   const isHeader = head
-    .split(/\r?\n/)
+    .split('\n')
     .every((l) => l.trim() === '' || headerLine.test(l))
   if (!isHeader) return false
   // `Status: ready` のような任意の「ラベル:」行だけではプレーン本文と区別できない
