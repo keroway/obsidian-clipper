@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import source from '../client/bookmarklet.js?raw'
 
 // ブックマークレットを偽のグローバルで実行し、表示されたトーストを集める
-async function run(status: number, body: string, selection = '') {
+async function run(
+  status: number,
+  body: string,
+  selection = '',
+  fetchImpl: (url: string, init: RequestInit) => Promise<Response> = async () =>
+    new Response(body, { status }),
+) {
   const toasts: { text: string; background: string }[] = []
   const win = { getSelection: () => selection }
   const loc = { href: 'https://example.com/a' }
@@ -19,7 +25,6 @@ async function run(status: number, body: string, selection = '') {
       },
     },
   }
-  const fakeFetch = async () => new Response(body, { status })
   const fn = new Function(
     'window',
     'location',
@@ -28,7 +33,7 @@ async function run(status: number, body: string, selection = '') {
     'setTimeout',
     source,
   )
-  fn(win, loc, doc, fakeFetch, () => 0)
+  fn(win, loc, doc, fetchImpl, () => 0)
   await new Promise((r) => setTimeout(r, 20))
   return toasts
 }
@@ -160,4 +165,52 @@ describe('bookmarklet の結果表示', () => {
     expect(t[0].text).toContain('Error 200')
     expect(t[0].background).toBe('#dc2626')
   })
+
+  it('非 JSON の応答は HTTP ステータスと本文先頭 200 文字を表示する', async () => {
+    const html = `<html>${'x'.repeat(300)}</html>`
+    const t = await run(502, html)
+    expect(t).toEqual([
+      { text: `Error 502: ${html.slice(0, 200)}`, background: '#dc2626' },
+    ])
+  })
+
+  it('fetch が reject したら Network error を表示する', async () => {
+    const t = await run(200, '', '', async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    expect(t).toEqual([
+      { text: 'Network error: Failed to fetch', background: '#dc2626' },
+    ])
+  })
+})
+
+describe('bookmarklet の送信内容', () => {
+  it.each([
+    ['選択あり', '抜粋', { selection: '抜粋' }],
+    ['選択なし', '', {}],
+  ])(
+    '%s: POST /clip に認証ヘッダーと JSON 本文を送る',
+    async (_, sel, extra) => {
+      const calls: { url: string; init: RequestInit }[] = []
+      await run(200, '', sel, async (url, init) => {
+        calls.push({ url, init })
+        return new Response('{"ok":true,"path":"Inbox/example.md"}')
+      })
+      expect(calls).toHaveLength(1)
+      const { url, init } = calls[0]
+      expect(url).toBe(
+        'https://obsidian-clipper.<your-subdomain>.workers.dev/clip',
+      )
+      expect(init.method).toBe('POST')
+      expect(init.headers).toEqual({
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer REPLACE_WITH_SHARED_SECRET',
+      })
+      expect(JSON.parse(init.body as string)).toStrictEqual({
+        url: 'https://example.com/a',
+        title: 'T',
+        ...extra,
+      })
+    },
+  )
 })
