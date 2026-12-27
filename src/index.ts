@@ -63,6 +63,7 @@ import {
   hasValidTag,
   hostTagsFor,
   isTrueVar,
+  MAX_AUTO_TAGS_TOTAL,
   mergeTags,
 } from './tags'
 import {
@@ -357,8 +358,12 @@ async function handleUrlClip(c: AppContext, payload: UrlClipBody) {
   const manualTags = payload.tags ?? []
   const wantSummary =
     isTrueVar(c.env.ENABLE_SUMMARY) && articleMd.length > SUMMARY_MIN_BODY_CHARS
+  // 固定タグだけで上限に達すると LLM タグは 1 件も保存できないので生成しない (#809)。
   const wantTags =
-    autoTagsEnabled(c.env) && !hasValidTag(manualTags) && articleMd.length > 200
+    autoTagsEnabled(c.env) &&
+    !hasValidTag(manualTags) &&
+    mergeTags(['clipped', ...hostTags]).length < MAX_AUTO_TAGS_TOTAL &&
+    articleMd.length > 200
 
   // Anthropic 失敗→workers-ai フォールバックが成功しても無音にしない (#442)。
   // 理由は describeLlmError の分類文字列のみ (応答本文は載せない)。
