@@ -1230,6 +1230,64 @@ describe('writeUrlIndexCAS', () => {
     expect(index.mine.path).toBe('Inbox/mine.md')
   })
 
+  it('keeps the entry created first when the initial index creation loses the race (#813)', async () => {
+    const createKey = 'test-cas-index-create-race.json'
+    const gets: Array<R2ObjectBody | null> = []
+    const puts: Array<{ onlyIf: unknown; result: R2Object | null }> = []
+    let concurrentEtag: string | undefined
+    const conflictingVault = {
+      get: async (key: string) => {
+        const obj = await env.VAULT.get(key)
+        gets.push(obj)
+        return obj
+      },
+      put: async (key: string, value: string, options?: R2PutOptions) => {
+        if (puts.length === 0) {
+          // 未存在を読んだ後・新規作成の PUT 前に、別ライタが index を作る。
+          const concurrent = await env.VAULT.put(
+            createKey,
+            JSON.stringify({
+              concurrent: {
+                path: 'Inbox/concurrent.md',
+                createdAt: '2026-01-03T00:00:00+09:00',
+              },
+            }),
+          )
+          concurrentEtag = concurrent?.etag
+        }
+        // biome-ignore lint/suspicious/noExplicitAny: forwarding to the real R2Bucket.put overload set
+        const result = await (env.VAULT.put as any)(key, value, options)
+        puts.push({ onlyIf: options?.onlyIf, result })
+        return result
+      },
+      // biome-ignore lint/suspicious/noExplicitAny: minimal R2Bucket stub, only get/put are exercised
+    } as any
+
+    const { written } = await writeUrlIndexCAS(
+      conflictingVault,
+      createKey,
+      (index) => {
+        index.mine = {
+          path: 'Inbox/mine.md',
+          createdAt: '2026-01-04T00:00:00+09:00',
+        }
+      },
+    )
+
+    expect(written).toBe(true)
+    expect(gets).toHaveLength(2)
+    expect(gets[0]).toBeNull()
+    expect(gets[1]?.etag).toBe(concurrentEtag)
+    expect(puts).toHaveLength(2)
+    expect(puts[0].onlyIf).toEqual({ etagDoesNotMatch: '*' })
+    expect(puts[0].result).toBeNull()
+    expect(puts[1].onlyIf).toEqual({ etagMatches: concurrentEtag })
+    expect(puts[1].result).not.toBeNull()
+    const { index } = await readUrlIndex(env.VAULT, createKey)
+    expect(index.concurrent.path).toBe('Inbox/concurrent.md')
+    expect(index.mine.path).toBe('Inbox/mine.md')
+  })
+
   it('falls back to an unconditional write once every CAS retry is exhausted (#116)', async () => {
     const fallbackKey = 'test-cas-index-fallback.json'
     await writeUrlIndexCAS(env.VAULT, fallbackKey, (index) => {
