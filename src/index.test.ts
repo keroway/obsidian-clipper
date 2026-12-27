@@ -8200,6 +8200,61 @@ describe('POST /clip - image clip', () => {
     }
   })
 
+  it('index と embed note の PUT が両方失敗しても画像の path と両フラグを返す (#803)', async () => {
+    const originalPut = env.VAULT.put.bind(env.VAULT)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(env.VAULT, 'put').mockImplementation(((
+      key: string,
+      value: unknown,
+      options?: { customMetadata?: Record<string, string> },
+    ) => {
+      if (
+        key === 'Inbox/.index/urls.json' ||
+        options?.customMetadata?.kind === 'image-note'
+      ) {
+        throw new Error('simulated PUT failure')
+      }
+      // biome-ignore lint/suspicious/noExplicitAny: forwarding to the real R2Bucket.put overload set
+      return (originalPut as any)(key, value, options)
+      // biome-ignore lint/suspicious/noExplicitAny: minimal R2Bucket stub, only put is exercised
+    }) as any)
+    try {
+      const res = await postImage(
+        { embed: '1' },
+        'index-and-note-put-fail-803.png',
+        pngBytes(203),
+      )
+      expect(res.status).toBe(200)
+      const json = (await res.json()) as { path: string; notePath?: string }
+      expect(json).toMatchObject({
+        ok: true,
+        embedded: false,
+        noteFailed: true,
+        indexFailed: true,
+        indexFailReason: 'storage-error',
+      })
+      expect(json.notePath).toBeUndefined()
+      expect(await env.VAULT.head(json.path)).not.toBeNull()
+      const events = logSpy.mock.calls
+        .map((args) => args[0])
+        .filter(
+          (a): a is Record<string, unknown> =>
+            typeof a === 'object' && a !== null && 'event' in a,
+        )
+      expect(events).toHaveLength(1)
+      expect(events[0]).toMatchObject({
+        kind: 'image',
+        outcome: 'saved',
+        noteFailed: true,
+        indexFailed: true,
+        indexFailReason: 'storage-error',
+      })
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
   it('embed note を作る画像クリップは保存後の tags を応答に含める (#240)', async () => {
     const res = await postImage(
       { tags: 'a,b,c,d,e,f,g,h,i' },
