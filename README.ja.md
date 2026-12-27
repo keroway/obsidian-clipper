@@ -446,13 +446,17 @@ multipart リクエストの本文全体にも、`MAX_IMAGE_BYTES + 3 × MAX_TEX
 
 埋め込みノートを生成した場合、レスポンスには `tags` (上限適用後にノートへ保存した最終リスト) も含まれます。テキストクリップのレスポンスにも常に `tags` が含まれます。
 
-画像は保存できたが埋め込みノートの PUT に失敗した場合、500 ではなく部分成功として `{ ok: true, path, bytes, embedded: false, noteFailed: true }` を返します (保存済み画像の `path` は返り、`notePath` は含まれず、`NOTIFY_WEBHOOK_URL` が設定されていれば失敗通知を送ります)。同じ画像を埋め込み指定付きで再送すると、重複経路でノートが作成されます。その重複経路でもノートの PUT が失敗した場合は、同様に 500 ではなく `{ ok: false, duplicate: true, path, embedded: false, noteFailed: true }` を返し、同じ Webhook 通知を送ります。
+画像は保存できたが埋め込みノートの PUT に失敗した場合、500 ではなく部分成功として `{ ok: true, path, bytes, embedded: false, noteFailed: true }` を返します (保存済み画像の `path` は返り、`notePath` は含まれず、`NOTIFY_WEBHOOK_URL` が設定されていれば失敗通知を送ります)。同じ画像を埋め込み指定付きで再送すると、後述の「保存済み画像を再利用する条件」を満たす場合は重複経路でノートが作成されます。満たさない場合は画像が改めて保存されます。その重複経路でもノートの PUT が失敗した場合は、同様に 500 ではなく `{ ok: false, duplicate: true, path, embedded: false, noteFailed: true }` を返し、同じ Webhook 通知を送ります。
 
 画像はバイナリのまま `ATTACHMENTS_FOLDER` (既定 `Attachments`) 配下に保存されます。
 重複検知は画像バイト列の SHA-1 ハッシュに基づき、URL クリップと同じインデックスを
 使い回します。`?refresh=1` を付けると無視できます。
 
-同じ画像バイト列が再送され、`embed` に `1` が指定されるか、`title`/`note`/`tags` のいずれかが指定された場合、画像自体は再アップロードされませんが、既存画像を参照する新しい埋め込みノートが作成されます (`{ ok: false, duplicate: true, path, embedded: true, notePath, tags }`)。埋め込み指定が無い場合の重複は `{ ok: false, duplicate: true, path, embedded: false }` のみを返します。
+保存済み画像を再利用する条件は、次のすべてを満たす場合だけです: リクエストに `?refresh=1` が無い、重複インデックスに画像ハッシュの登録がある、登録先のファイルが R2 上に現存する。満たさない場合 (画像を削除・移動した後など) は、画像バイト列が新しいファイルとして保存され、インデックスの登録が新しいパスに更新されます。
+
+レスポンスに `indexFailed: true` があった場合、新しく保存したパスは記録されていません。このあとの再送の動作は、同じハッシュの有効な登録 (ファイルが現存するもの。例えば `?refresh=1` より前の保存による登録) がインデックスに残っているかで決まります。残っていればその古い画像が再利用され、残っていなければ画像が改めて保存されます。
+
+保存済み画像を再利用する場合に、`embed` に `1` が指定されるか、`title`/`note`/`tags` のいずれかが指定されると、画像自体は再アップロードされませんが、既存画像を参照する新しい埋め込みノートが作成されます (`{ ok: false, duplicate: true, path, embedded: true, notePath, tags }`)。埋め込み指定が無い場合の重複は `{ ok: false, duplicate: true, path, embedded: false }` のみを返します。
 
 #### レスポンス
 
