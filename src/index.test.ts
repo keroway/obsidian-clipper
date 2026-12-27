@@ -5425,6 +5425,77 @@ describe('POST /clip - auto tagging', () => {
     }
   })
 
+  /// #809: 固定タグ (clipped + ホストタグ) で上限 8 件に達したら、保存できない
+  /// LLM タグは生成しない。重複排除後に枠が残るなら生成する。
+  it.each([
+    {
+      name: 'skips tag generation when fixed tags fill the cap',
+      hostTags: ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
+      expectedCalls: 0,
+      expectedTags: ['clipped', 'a', 'b', 'c', 'd', 'e', 'f', 'g'],
+    },
+    {
+      name: 'generates tags when deduplication leaves one slot',
+      hostTags: ['a', 'b', 'c', 'd', 'e', 'f', 'clipped'],
+      expectedCalls: 1,
+      expectedTags: ['clipped', 'a', 'b', 'c', 'd', 'e', 'f', 'llm'],
+    },
+  ])('$name (#809)', async ({ hostTags, expectedCalls, expectedTags }) => {
+    const testEnv = env as typeof env & {
+      ENABLE_AUTO_TAGS?: string
+      AUTO_TAGS_ALLOWLIST?: string
+      AI: unknown
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(`Title: T\n\n${'a'.repeat(201)}`, { status: 200 }),
+    )
+    const run = vi.fn(async () => ({ response: 'llm' }))
+
+    const original = {
+      autoTags: testEnv.ENABLE_AUTO_TAGS,
+      allowlist: testEnv.AUTO_TAGS_ALLOWLIST,
+      ai: testEnv.AI,
+    }
+    testEnv.ENABLE_AUTO_TAGS = 'true'
+    testEnv.AUTO_TAGS_ALLOWLIST = hostTags
+      .map((t) => `example.com:${t}`)
+      .join(',')
+    testEnv.AI = { run } as unknown as typeof testEnv.AI
+    try {
+      const res = await SELF.fetch('http://example.com/clip', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${env.SHARED_SECRET}`,
+        },
+        body: JSON.stringify({
+          url: `https://example.com/a/tag-cap-${expectedCalls}`,
+        }),
+      })
+      const json = (await res.json()) as {
+        ok: boolean
+        path: string
+        tags: string[]
+        tagsFailed?: boolean
+      }
+      expect(json.ok).toBe(true)
+      expect(json.tagsFailed).toBeUndefined()
+      expect(json.tags).toEqual(expectedTags)
+      expect(run).toHaveBeenCalledTimes(expectedCalls)
+      const stored = await env.VAULT.get(json.path)
+      // biome-ignore lint/style/noNonNullAssertion: assertion guarantees non-null
+      const content = await stored!.text()
+      for (const tag of expectedTags) {
+        expect(content).toContain(`- "${tag}"`)
+      }
+    } finally {
+      testEnv.ENABLE_AUTO_TAGS = original.autoTags
+      testEnv.AUTO_TAGS_ALLOWLIST = original.allowlist
+      testEnv.AI = original.ai
+    }
+  })
+
   /// #778: Workers AI の応答が出力上限に達したら、要約・タグとも失敗として返す。
   it('reports summaryFailed and tagsFailed when workers-ai hits max_tokens (#778)', async () => {
     const testEnv = env as typeof env & {

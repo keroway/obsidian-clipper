@@ -2,7 +2,7 @@ import type { Bindings } from './bindings'
 import { MAX_AUTO_TAGS } from './prompts'
 import { hostMatches } from './url'
 
-const MAX_AUTO_TAGS_TOTAL = 8
+export const MAX_AUTO_TAGS_TOTAL = 8
 
 // 正規化後のタグ 1 件あたりの長さ上限。sanitizeForFilename のスラグ長 (60) に揃える。
 // MAX_AUTO_TAGS_TOTAL と組み合わせても frontmatter に載る tags の総量は
