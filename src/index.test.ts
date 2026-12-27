@@ -8728,6 +8728,50 @@ describe('POST /clip - structured clip event (ADR 0012)', () => {
     }
   })
 
+  it('reports both fetchFailed and indexFailed when they happen in one URL clip (#808)', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => new Response('rate', { status: 429 }),
+    )
+
+    const url = 'https://example.com/obs-fetch-and-index-fail-808'
+    const indexKey = 'Inbox/.index/urls.json'
+    const previous = await env.VAULT.get(indexKey)
+    const previousBody = previous ? await previous.text() : null
+    await env.VAULT.put(indexKey, '{ this is not valid json')
+    try {
+      const res = await post({ url, note: 'MEMO-808' })
+      expect(res.status).toBe(200)
+      const body = (await res.json()) as { path: string }
+      expect(body).toMatchObject({
+        ok: true,
+        fetchFailed: true,
+        indexFailed: true,
+        indexFailReason: 'corrupted',
+      })
+      const events = clipEvents(logSpy)
+      expect(events).toHaveLength(1)
+      expect(events[0]).toMatchObject({
+        outcome: 'saved',
+        fetchFailed: true,
+        indexFailed: true,
+        indexFailReason: 'corrupted',
+      })
+      const stored = await env.VAULT.get(body.path)
+      const content = await stored!.text()
+      expect(content).toContain(url)
+      expect(content).toContain('MEMO-808')
+      expect(content).toContain('本文取得に失敗しました')
+    } finally {
+      if (previousBody === null) {
+        await env.VAULT.delete(indexKey)
+      } else {
+        await env.VAULT.put(indexKey, previousBody)
+      }
+    }
+  })
+
   it('flags indexFailed in the image clip response and event for corrupted and storage-error, and omits it normally (#742)', async () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})
