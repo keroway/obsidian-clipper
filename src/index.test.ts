@@ -5599,6 +5599,7 @@ describe('POST /clip - auto tagging', () => {
     const indexKey = 'Inbox/.index/urls.json'
     const originalPut = env.VAULT.put.bind(env.VAULT)
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
 
     const notified: string[] = []
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -5637,7 +5638,24 @@ describe('POST /clip - auto tagging', () => {
           url: 'https://unknown-host-xyz.example/a/index-storage-error-notify-1',
         }),
       })
-      expect(((await res.json()) as { ok: boolean }).ok).toBe(true)
+      // #804: 応答・保存ノート・構造化イベントでも破損と区別する
+      expect(res.status).toBe(200)
+      const body = (await res.json()) as { path: string }
+      expect(body).toMatchObject({
+        ok: true,
+        indexFailed: true,
+        indexFailReason: 'storage-error',
+      })
+      expect(await env.VAULT.head(body.path)).not.toBeNull()
+      const events = logSpy.mock.calls
+        .map((args) => args[0] as unknown)
+        .filter((a) => typeof a === 'object' && a !== null && 'event' in a)
+      expect(events).toHaveLength(1)
+      expect(events[0]).toMatchObject({
+        outcome: 'saved',
+        indexFailed: true,
+        indexFailReason: 'storage-error',
+      })
       expect(
         notified.some((b) =>
           b.includes(indexSkipMessage('storage-error', 'url')),
@@ -5651,6 +5669,7 @@ describe('POST /clip - auto tagging', () => {
     } finally {
       testEnv.NOTIFY_WEBHOOK_URL = original
       warnSpy.mockRestore()
+      logSpy.mockRestore()
       vi.mocked(env.VAULT.put).mockRestore()
     }
   })
