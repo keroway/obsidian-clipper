@@ -8444,6 +8444,47 @@ describe('POST /clip - image clip', () => {
     expect(json2.notePath).toBeUndefined()
   })
 
+  it('saves the image again after the stored image was deleted, then reuses the new path (#802)', async () => {
+    const bytes = pngBytes(231)
+    type Saved = {
+      ok: boolean
+      duplicate: boolean
+      path: string
+      embedded: boolean
+      notePath?: string
+    }
+    const first = (await (
+      await postImage({}, 'resave-802.png', bytes)
+    ).json()) as Saved
+    expect(first.ok).toBe(true)
+
+    // 削除するのは画像だけで、重複インデックスのエントリは残る。
+    await env.VAULT.delete(first.path)
+
+    const res = await postImage({ embed: '1' }, 'resave-802.png', bytes)
+    expect(res.status).toBe(200)
+    const second = (await res.json()) as Saved
+    expect(second.ok).toBe(true)
+    // 新規保存の応答には duplicate が付かない。
+    expect(second.duplicate).toBeUndefined()
+    expect(second.embedded).toBe(true)
+    expect(second.path).not.toBe(first.path)
+    expect(await env.VAULT.head(second.path)).not.toBeNull()
+
+    const stored = await env.VAULT.get(second.notePath as string)
+    // biome-ignore lint/style/noNonNullAssertion: embedded:true asserted above
+    const content = await stored!.text()
+    expect(content).toContain(
+      `![[${second.path.replace(/^.*Attachments\//, 'Attachments/')}]]`,
+    )
+
+    const third = (await (
+      await postImage({}, 'resave-802.png', bytes)
+    ).json()) as Saved
+    expect(third.duplicate).toBe(true)
+    expect(third.path).toBe(second.path)
+  })
+
   it('returns 401 when Authorization header is missing (multipart too)', async () => {
     const form = new FormData()
     form.set(
