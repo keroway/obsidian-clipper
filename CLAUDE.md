@@ -97,6 +97,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `src/prompts.ts` — 要約・タグ生成のプロンプト定数 (`scripts/compare-summary-models.ts` と共有)
   - `src/tags.ts` — タグ正規化・統合・ホスト名 allowlist
   - `src/note.ts` — `renderNote` / ファイル名サニタイズ
+  - `src/r2-metadata.ts` — URL クリップの customMetadata 組み立て (R2 の 8,192 バイト上限, #800)
   - `src/url-index.ts` — URL/画像 重複検知インデックス (読み書き)
   - `src/notify.ts` — Webhook 通知
   - `src/observe.ts` — クリップ 1 件 1 行の構造化イベント (ADR 0012)。機密を載せない

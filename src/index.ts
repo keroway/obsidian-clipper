@@ -57,6 +57,7 @@ import { makeSlug, renderNote } from './note'
 import { notifyWebhook } from './notify'
 import { buildClipEvent, type ClipDetails, logClipEvent } from './observe'
 import { SUMMARY_MIN_BODY_CHARS } from './prompts'
+import { urlClipMetadata } from './r2-metadata'
 import {
   autoTagsEnabled,
   hasValidTag,
@@ -462,11 +463,7 @@ async function handleUrlClip(c: AppContext, payload: UrlClipBody) {
 
   await c.env.VAULT.put(key, body, {
     httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
-    customMetadata: {
-      source: 'obsidian-clipper',
-      url,
-      ...(article.via ? { via: article.via } : {}),
-    },
+    customMetadata: urlClipMetadata(url, article.via),
   })
 
   // ---- 5. インデックス更新 (楽観ロック CAS, ADR 0010) ----

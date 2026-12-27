@@ -8774,6 +8774,34 @@ describe('R2 customMetadata（#772）', () => {
     })
   })
 
+  // R2 の customMetadata はキーと値の合計 8,192 バイトが上限 (#800)。
+  // via=jina のとき URL 以外が 32 バイトなので、URL は 8,160 文字まで載る。
+  const urlOfLength = (length: number) => {
+    const base = 'https://example.com/'
+    return base + 'a'.repeat(length - base.length)
+  }
+
+  it.each([
+    { length: 8160, kept: true },
+    { length: 8161, kept: false },
+    { length: 9000, kept: false },
+  ])(
+    '$length 文字の URL も保存し、customMetadata.url の有無は $kept（#800）',
+    async ({ length, kept }) => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jinaOk())
+
+      const url = urlOfLength(length)
+      const { path } = await postJson({ url })
+
+      expect(await metadataOf(path)).toEqual({
+        source: 'obsidian-clipper',
+        ...(kept ? { url } : {}),
+        via: 'jina',
+      })
+      expect(await (await env.VAULT.get(path))?.text()).toContain(url)
+    },
+  )
+
   it('リトライ後に成功した場合は via=jina-retry を記録する', async () => {
     let calls = 0
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
