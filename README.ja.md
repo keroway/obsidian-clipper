@@ -270,7 +270,7 @@ bunx wrangler secret put ANTHROPIC_API_KEY
 その後、`wrangler.jsonc` の `vars.SUMMARY_PROVIDER` を `"anthropic"` にしてデプロイします。既定の Anthropic モデルは `claude-haiku-4-5-20251001` です。`vars.ANTHROPIC_MODEL` で変更できます。
 
 > [!warning]
-> `ENABLE_SUMMARY=false` にしても、記事内容の Anthropic への送信は止まりません。自動タグ生成は `ENABLE_AUTO_TAGS` で別に制御します。`SUMMARY_PROVIDER=anthropic` かつ `ANTHROPIC_API_KEY` 設定済みで、`ENABLE_SUMMARY=false`、`ENABLE_AUTO_TAGS=true` の場合、有効な手動タグがなく取得本文が 200 文字 (UTF-16 コード単位) を超える URL クリップは、要約をスキップしてもタグ生成のために同じ `ANTHROPIC_MODEL` で Anthropic を呼びます。送信するのは本文の抜粋 (UTF-16 で最大 6,000 単位) と、タイトルがあればその内容 (最大 200 単位) です。
+> `ENABLE_SUMMARY=false` にしても、記事内容の Anthropic への送信は止まりません。自動タグ生成は `ENABLE_AUTO_TAGS` で別に制御します。`SUMMARY_PROVIDER=anthropic` かつ `ANTHROPIC_API_KEY` 設定済みで、`ENABLE_SUMMARY=false`、`ENABLE_AUTO_TAGS=true` の場合、有効な手動タグがなく、`clipped` とホストタグを加えても 8 タグの上限に空きがあり、取得本文が 200 文字 (UTF-16 コード単位) を超える URL クリップは、要約をスキップしてもタグ生成のために同じ `ANTHROPIC_MODEL` で Anthropic を呼びます。送信するのは本文の抜粋 (UTF-16 で最大 6,000 単位) と、タイトルがあればその内容 (最大 200 単位) です。
 
 LLM の呼び出し (Anthropic と Workers AI) を両方とも止めるには、`wrangler.jsonc` で両機能を無効にしてデプロイします。
 
@@ -296,7 +296,7 @@ bunx wrangler secret put BROWSER_RENDERING_API_TOKEN
 
 ハッシュルート URL (フラグメントが `#/` または `#!` で始まるもの) は、フラグメントが Jina Reader に届かないため Jina には送りません。Browser Rendering を直接使い、未設定の場合は URL とメモだけを保存して取得失敗扱いにします。
 
-どちらかが未設定ならフォールバックは無効です。Browser Rendering は JavaScript 依存のページに有効な場合がありますが、レイテンシ増加と Cloudflare の利用料金に注意してください。取得経路は R2 オブジェクトの `customMetadata.via` に `jina`、`jina-retry`、`browser-rendering` のいずれかで記録されます。
+どちらかが未設定ならフォールバックは無効です。Browser Rendering は JavaScript 依存のページに有効な場合がありますが、レイテンシ増加と Cloudflare の利用料金に注意してください。取得経路は R2 オブジェクトの `customMetadata.via` に `jina`、`jina-retry`、`browser-rendering` のいずれかで記録されます。URL クリップは正規化した URL も `customMetadata.url` に記録しますが、`source` や `via` を含む custom metadata 全体のキーと値の合計 (UTF-8 バイト数) が R2 の上限である 8,192 バイトを超える場合は、`customMetadata.url` を省略します (URL が約 8 KB になる非常に長い場合です)。その場合も、URL の全文はノートの `source_url` に残ります。
 
 ### 8. 強く推奨: 失敗通知の Webhook を登録する
 
@@ -483,7 +483,7 @@ Jina Reader や要約の失敗は、URL クリップにおいてもエラース�
 | `MAX_IMAGE_BYTES` | `"10485760"` | 画像クリップで許可する最大バイト数 (ADR 0011)。 |
 | `MAX_TEXT_CLIP_BYTES` | `"1048576"` | 許可する最大バイト数。テキスト/Markdown クリップの本文と、URL・画像クリップの title/note/selection/tags/url フィールドに共通で適用される (#176)。URL クリップで取得した記事本文にも適用され、その超過は `413` になりません ([URL クリップ](#url-クリップ-content-type-applicationjsonurl-あり)を参照)。 |
 | `ENABLE_SUMMARY` | `"true"` | 要約を有効にします。 |
-| `ENABLE_AUTO_TAGS` | `"false"` | 本文が 200 文字(UTF-16 コード単位で数えるため、絵文字は 2 と数えます)を超え、かつ正規化後に有効な手動タグが残らない場合に LLM タグを生成します(`!!!` のように正規化後に空になるタグは数えません)。旧名 `ENABLE_AUTO_TAG` は `ENABLE_AUTO_TAGS` が未設定のときだけ参照します。同梱の `wrangler.jsonc` には `ENABLE_AUTO_TAGS` があるため、旧名を追加せずその値を変更してください。 |
+| `ENABLE_AUTO_TAGS` | `"false"` | 本文が 200 文字(UTF-16 コード単位で数えるため、絵文字は 2 と数えます)を超え、かつ正規化後に有効な手動タグが残らない場合に LLM タグを生成します(`!!!` のように正規化後に空になるタグは数えません)。`clipped` とホストタグが正規化と重複排除の後で 8 タグの上限を埋める場合は生成しません。旧名 `ENABLE_AUTO_TAG` は `ENABLE_AUTO_TAGS` が未設定のときだけ参照します。同梱の `wrangler.jsonc` には `ENABLE_AUTO_TAGS` があるため、旧名を追加せずその値を変更してください。 |
 | `AUTO_TAGS_ALLOWLIST` | `""` | 追加の固定ホスト名タグ。例: `zenn.dev:zenn,github.com:github`。 |
 | `SUMMARY_MODEL` | `"@cf/meta/llama-3.1-8b-instruct-fp8"` | Workers AI のモデル。要約と自動タグ生成の両方に使います。 |
 | `SUMMARY_PROVIDER` | `"workers-ai"` | `"workers-ai"` または `"anthropic"`。名前は要約向けですが、要約と自動タグ生成の両方に適用します。 |
@@ -643,8 +643,12 @@ Workers Logs に出力します (`wrangler.jsonc` の `observability.enabled = t
 フィールドは `event` (`clip`)、`kind` (`url`/`text`/`image`/`unknown`)、
 `outcome` (`saved`/`duplicate`/`error`)、`status`、`durationMs` です。
 URL クリップではさらに `host`、`fetchVia`、`fetchFailed`、`summaryFailed`、
-`tagsFailed`、`summaryFallback` / `tagsFallback` (Anthropic が失敗し、
-Workers AI へのフォールバックが成功した) が付きます。画像クリップでは
+`tagsFailed`、`summaryFallback` / `tagsFallback` (Workers AI への
+フォールバックが成功した。原因は Anthropic の呼び出し失敗か、Anthropic を
+呼ばない設定ミス、つまり `ANTHROPIC_API_KEY` がないまま
+`SUMMARY_PROVIDER=anthropic` を指定した場合か `SUMMARY_PROVIDER` が未知の値の
+場合です。フラグだけではこれらを区別できません。Workers AI も失敗した場合は、
+対応する `*Failed` フィールドだけが立ちます) が付きます。画像クリップでは
 `noteFailed` (埋め込みノートを書き込めなかった)、URL と画像のクリップでは
 `indexFailed` / `indexFailReason` が付きます。URL のパスとクエリ、タイトル、
 本文、タグ、認証情報はログに残しません。
