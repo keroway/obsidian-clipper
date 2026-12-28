@@ -4553,6 +4553,7 @@ describe('POST /clip integration', () => {
         const json = (await res.json()) as { ok: boolean; error: string }
         expect(json.ok).toBe(false)
         expect(json.error).toBe(`${field} too large`)
+        expect(fetchSpy).not.toHaveBeenCalled()
       } finally {
         testEnv.MAX_TEXT_CLIP_BYTES = original
         fetchSpy.mockRestore()
