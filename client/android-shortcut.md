@@ -71,6 +71,17 @@ HTTP Shortcuts を入れる (どちらも無料・同一アプリ):
 > `tags` は任意。固定タグを足したいときは配列に追記する
 > (例: `["android","readlater"]`)。
 
+> [!note] 固定タグと LLM 自動タグ
+> `android` のような端末タグも手動タグとして扱うため、上の本文のままだと
+> `ENABLE_AUTO_TAGS=true` でも LLM のタグ生成は行われない。自動生成を使いたい場合は
+> `tags` を省いて送る (URL クリップのみ):
+> ```json
+> {"url":"{{shared_url}}"}
+> ```
+> ホスト名に基づくタグは、手動タグの有無に関係なく付与する。`tags` を省いても、
+> 本文の長さなど [README](../README.ja.md) の条件を満たさなければ LLM タグは生成しない。
+> この扱いは、下の Tips にある `"tags":["android"]` 入りの例も同じ。
+
 ### Trigger & Execution Settings (トリガー＆実行の設定)
 
 - Android 11 以降なら **Show as app shortcut on launcher

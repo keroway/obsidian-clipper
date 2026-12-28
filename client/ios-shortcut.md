@@ -37,6 +37,12 @@ X / Safari / その他アプリの共有シートから 1 タップで Worker �
 
 `tags` を毎回手で入れたいなら、`配列` 型の値として "ios" など固定タグを入れておくと便利。
 
+ただし `ios` のような端末タグも手動タグとして扱うため、指定すると `ENABLE_AUTO_TAGS=true` でも
+LLM のタグ生成は行われない。自動生成を使いたい場合は、上の表のとおり `tags` キーを追加せず、
+`url` と (任意の) `note` だけを送る。例: `{"url":"https://example.com/article"}`。
+ホスト名に基づくタグは、手動タグの有無に関係なく付与する。`tags` を省いても、
+本文の長さなど [README](../README.ja.md) の条件を満たさなければ LLM タグは生成しない。
+
 ### (4) `URL の内容を取得`
 - URL                : `https://obsidian-clipper.<your-subdomain>.workers.dev/clip`
 - 方法              : `POST`
