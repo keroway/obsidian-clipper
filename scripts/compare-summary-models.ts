@@ -31,6 +31,7 @@ import {
   findJinaTargetError,
   isHashRoute,
   isJinaHeaderOnly,
+  jinaArticleBody,
 } from '../src/jina-body'
 import {
   buildSummaryUserPrompt,
@@ -564,7 +565,9 @@ async function buildReport(
       out.push('')
       continue
     }
-    if (md.length <= SUMMARY_MIN_BODY_CHARS) belowSummaryLength++
+    // 本番と同じく Jina のメタデータ部を除いた長さで判定する (#828)
+    if (jinaArticleBody(md).length <= SUMMARY_MIN_BODY_CHARS)
+      belowSummaryLength++
     // 本番 (src/fetch-article.ts) と同じ抽出 (メタデータ部限定, #512 / 空の Title 行, #280)
     const title = extractJinaTitle(md)
 

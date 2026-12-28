@@ -24,6 +24,29 @@ export function isJinaHeaderOnly(body: string): boolean {
 }
 
 /**
+ * 要約・自動タグの本文長判定に使う本文を返す (#828)。`URL Source:` を持つラベル行だけの
+ * メタデータ部と `Markdown Content:` 行、本文前の空行と末尾の空白を除く。
+ * メタデータと判別できない応答はそのまま返す。
+ *
+ * 本番と比較スクリプトで共有する。
+ */
+export function jinaArticleBody(body: string): string {
+  const md = body.replace(/\r\n?/g, '\n')
+  const sep = md.match(/^Markdown Content:[ \t]*$/m)
+  if (sep?.index === undefined) return body
+  const head = md.slice(0, sep.index)
+  const headerLine = /^[A-Za-z][A-Za-z ]*:/
+  const isMetadata =
+    head.split('\n').every((l) => l.trim() === '' || headerLine.test(l)) &&
+    /^URL Source:/m.test(head)
+  if (!isMetadata) return body
+  return md
+    .slice(sep.index + sep[0].length)
+    .replace(/^(?:[ \t]*\n)+/, '')
+    .trimEnd()
+}
+
+/**
  * Jina Reader は対象ページが 2xx/3xx 以外でも自身は成功応答を返し、本文の前に
  * `Warning: Target URL returned error <code>` を付ける。エラーページを記事として
  * 保存しないため、その code を返す (#777)。本文中の同じ文字列には反応しないよう、

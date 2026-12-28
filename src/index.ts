@@ -46,6 +46,7 @@ import {
 } from './clip-input'
 import { fetchArticle } from './fetch-article'
 import { saveImageClip } from './image-clip'
+import { jinaArticleBody } from './jina-body'
 import {
   jsonBodyLimit,
   readBodyWithLimit,
@@ -356,14 +357,19 @@ async function handleUrlClip(c: AppContext, payload: UrlClipBody) {
   // 要約とタグ生成は互いに依存しない (受け入れ条件 #35: タグ生成は手動タグ 0 件のみ判定)。
   const hostTags = hostTagsFor(url, c.env)
   const manualTags = payload.tags ?? []
+  // 長さの判定には Jina のメタデータ部を含めない (#828)。Browser Rendering の応答は
+  // メタデータを持たないので解析しない (#552)。
+  const bodyLength = (
+    article.via === 'browser-rendering' ? articleMd : jinaArticleBody(articleMd)
+  ).length
   const wantSummary =
-    isTrueVar(c.env.ENABLE_SUMMARY) && articleMd.length > SUMMARY_MIN_BODY_CHARS
+    isTrueVar(c.env.ENABLE_SUMMARY) && bodyLength > SUMMARY_MIN_BODY_CHARS
   // 固定タグだけで上限に達すると LLM タグは 1 件も保存できないので生成しない (#809)。
   const wantTags =
     autoTagsEnabled(c.env) &&
     !hasValidTag(manualTags) &&
     mergeTags(['clipped', ...hostTags]).length < MAX_AUTO_TAGS_TOTAL &&
-    articleMd.length > 200
+    bodyLength > 200
 
   // Anthropic 失敗→workers-ai フォールバックが成功しても無音にしない (#442)。
   // 理由は describeLlmError の分類文字列のみ (応答本文は載せない)。

@@ -5615,6 +5615,66 @@ describe('POST /clip - auto tagging', () => {
     },
   )
 
+  /// #828: Jina のメタデータ部は本文長に数えない。
+  const jinaHeader = `Title: ${'T'.repeat(100)}\n\nURL Source: https://example.com/${'p'.repeat(100)}\n\nMarkdown Content:\n`
+  it.each([
+    { length: 200, expectedPrompts: [] },
+    {
+      length: 201,
+      expectedPrompts: [SUMMARY_SYSTEM_PROMPT, AUTO_TAG_SYSTEM_PROMPT],
+    },
+  ])(
+    'excludes the jina metadata header from the LLM length check: $length (#828)',
+    async ({ length, expectedPrompts }) => {
+      const testEnv = env as typeof env & {
+        ENABLE_SUMMARY?: string
+        ENABLE_AUTO_TAGS?: string
+        AI: unknown
+      }
+      const body = `${jinaHeader}${'a'.repeat(length)}\n`
+      vi.spyOn(globalThis, 'fetch').mockImplementation(
+        async () => new Response(body, { status: 200 }),
+      )
+      const run = vi.fn(
+        async (
+          _model: string,
+          _input: { messages: { role: string; content: string }[] },
+        ) => ({ response: 'llm' }),
+      )
+
+      const original = {
+        summary: testEnv.ENABLE_SUMMARY,
+        autoTags: testEnv.ENABLE_AUTO_TAGS,
+        ai: testEnv.AI,
+      }
+      testEnv.ENABLE_SUMMARY = 'true'
+      testEnv.ENABLE_AUTO_TAGS = 'true'
+      testEnv.AI = { run } as unknown as typeof testEnv.AI
+      try {
+        const res = await SELF.fetch('http://example.com/clip', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${env.SHARED_SECRET}`,
+          },
+          body: JSON.stringify({
+            url: `https://unknown-host-xyz.example/a/jina-header-${length}`,
+          }),
+        })
+        expect(res.status).toBe(200)
+        expect(await res.json()).toMatchObject({ ok: true })
+        const prompts = run.mock.calls.map(
+          ([, input]) => input.messages[0].content,
+        )
+        expect(prompts).toEqual(expectedPrompts)
+      } finally {
+        testEnv.ENABLE_SUMMARY = original.summary
+        testEnv.ENABLE_AUTO_TAGS = original.autoTags
+        testEnv.AI = original.ai
+      }
+    },
+  )
+
   /// #778: Workers AI の応答が出力上限に達したら、要約・タグとも失敗として返す。
   it('reports summaryFailed and tagsFailed when workers-ai hits max_tokens (#778)', async () => {
     const testEnv = env as typeof env & {
