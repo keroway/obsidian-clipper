@@ -1473,6 +1473,23 @@ describe('buildReport', () => {
     }
   })
 
+  it('要約対象外の判定に Jina のメタデータ部を数えない (#828)', async () => {
+    const header = `Title: ${'T'.repeat(100)}\n\nURL Source: https://example.com/${'p'.repeat(100)}\n\nMarkdown Content:\n`
+    const report = await buildReport(
+      ['https://example.com/at', 'https://example.com/over'],
+      ['model-a'],
+      {
+        fetchMarkdown: async (url) =>
+          `${header}${'a'.repeat(url.endsWith('/at') ? 200 : 201)}\n`,
+        runModel: async (model) => okResult(model, '要約'),
+      },
+    )
+
+    expect(report).toContain(
+      '- 本番の要約対象外 (本文 200 文字以下, UTF-16 コード単位): 1/2',
+    )
+  })
+
   it('モデルの重複指定を一意化し、二重実行と負の未実行件数を防ぐ (#299)', async () => {
     const runModel = vi.fn(async (model: string) => okResult(model, '要約'))
     const report = await buildReport(
