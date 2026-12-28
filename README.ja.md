@@ -296,7 +296,7 @@ bunx wrangler secret put BROWSER_RENDERING_API_TOKEN
 
 ハッシュルート URL (フラグメントが `#/` または `#!` で始まるもの) は、フラグメントが Jina Reader に届かないため Jina には送りません。Browser Rendering を直接使い、未設定の場合は URL とメモだけを保存して取得失敗扱いにします。
 
-どちらかが未設定ならフォールバックは無効です。Browser Rendering は JavaScript 依存のページに有効な場合がありますが、レイテンシ増加と Cloudflare の利用料金に注意してください。取得経路は R2 オブジェクトの `customMetadata.via` に `jina`、`jina-retry`、`browser-rendering` のいずれかで記録されます。URL クリップは正規化した URL も `customMetadata.url` に記録しますが、R2 の custom metadata 上限である 8,192 バイトを超える非常に長い URL (約 8 KB) では省略します。その場合も、URL の全文はノートの `source_url` に残ります。
+どちらかが未設定ならフォールバックは無効です。Browser Rendering は JavaScript 依存のページに有効な場合がありますが、レイテンシ増加と Cloudflare の利用料金に注意してください。取得経路は R2 オブジェクトの `customMetadata.via` に `jina`、`jina-retry`、`browser-rendering` のいずれかで記録されます。URL クリップは正規化した URL も `customMetadata.url` に記録しますが、`source` や `via` を含む custom metadata 全体のキーと値の合計 (UTF-8 バイト数) が R2 の上限である 8,192 バイトを超える場合は、`customMetadata.url` を省略します (URL が約 8 KB になる非常に長い場合です)。その場合も、URL の全文はノートの `source_url` に残ります。
 
 ### 8. 強く推奨: 失敗通知の Webhook を登録する
 
