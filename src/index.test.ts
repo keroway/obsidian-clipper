@@ -4622,17 +4622,71 @@ describe('POST /clip integration', () => {
     }
   })
 
-  it('上限ちょうどの url を url クリップで受け付ける', async () => {
+  // 正規化前後の検査は片方を消しても上の両超過の例では検出できないため、
+  // 片側だけが超過する入力で個別に確認する (#831)。
+  it.each([
+    {
+      stage: '正規化前',
+      url: `https://example.com/?utm_source=${'a'.repeat(40)}`,
+      beforeOver: true,
+      afterOver: false,
+    },
+    {
+      stage: '正規化後',
+      url: 'https://example.com/ああ',
+      beforeOver: false,
+      afterOver: true,
+    },
+  ])(
+    '$stageだけ上限を超える url を 413 で拒否し、fetch も VAULT.put も呼ばない',
+    async ({ url, beforeOver, afterOver }) => {
+      const testEnv = env as typeof env & { MAX_TEXT_CLIP_BYTES?: string }
+      const original = testEnv.MAX_TEXT_CLIP_BYTES
+      testEnv.MAX_TEXT_CLIP_BYTES = '32'
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(async () => new Response('should not be called'))
+      const putSpy = vi.spyOn(env.VAULT, 'put')
+      try {
+        const byteLength = (value: string) =>
+          new TextEncoder().encode(value).length
+        expect(byteLength(url) > 32).toBe(beforeOver)
+        expect(byteLength(normalizeUrl(url)) > 32).toBe(afterOver)
+        const res = await SELF.fetch('http://example.com/clip', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${env.SHARED_SECRET}`,
+          },
+          body: JSON.stringify({ url }),
+        })
+        expect(res.status).toBe(413)
+        const json = (await res.json()) as { ok: boolean; error: string }
+        expect(json.ok).toBe(false)
+        expect(json.error).toContain('url too large')
+        expect(fetchSpy).not.toHaveBeenCalled()
+        expect(putSpy).not.toHaveBeenCalled()
+      } finally {
+        testEnv.MAX_TEXT_CLIP_BYTES = original
+        fetchSpy.mockRestore()
+        putSpy.mockRestore()
+      }
+    },
+  )
+
+  it('上限ちょうどの url を url クリップで受け付けて保存する', async () => {
     const testEnv = env as typeof env & { MAX_TEXT_CLIP_BYTES?: string }
     const original = testEnv.MAX_TEXT_CLIP_BYTES
     testEnv.MAX_TEXT_CLIP_BYTES = '32'
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = input.toString()
-      if (url.startsWith('https://r.jina.ai/')) {
-        return new Response('Title: Example\n\nBody.', { status: 200 })
-      }
-      return new Response('Not Found', { status: 404 })
-    })
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input) => {
+        const url = input.toString()
+        if (url.startsWith('https://r.jina.ai/')) {
+          return new Response('Title: Example\n\nBody.', { status: 200 })
+        }
+        return new Response('Not Found', { status: 404 })
+      })
     try {
       // 境界値 32 バイトちょうどになるよう path 長を調整する。
       let exactUrl = 'https://example.com/'
@@ -4646,9 +4700,14 @@ describe('POST /clip integration', () => {
         },
         body: JSON.stringify({ url: exactUrl }),
       })
-      expect(res.status).not.toBe(413)
+      expect(res.status).toBe(200)
+      const json = (await res.json()) as { ok: boolean; path: string }
+      expect(json.ok).toBe(true)
+      const saved = await env.VAULT.get(json.path)
+      expect(await saved?.text()).toContain(exactUrl)
     } finally {
       testEnv.MAX_TEXT_CLIP_BYTES = original
+      fetchSpy.mockRestore()
     }
   })
 
