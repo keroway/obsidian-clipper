@@ -5754,6 +5754,7 @@ describe('POST /clip - auto tagging', () => {
       for (const prompt of userPrompts) {
         expect(prompt).toContain(article)
         expect(prompt).not.toContain('URL Source')
+        expect(prompt).toContain('タイトル: T')
       }
     } finally {
       testEnv.ENABLE_SUMMARY = original.summary
