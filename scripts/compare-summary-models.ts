@@ -565,9 +565,9 @@ async function buildReport(
       out.push('')
       continue
     }
-    // 本番と同じく Jina のメタデータ部を除いた長さで判定する (#828)
-    if (jinaArticleBody(md).length <= SUMMARY_MIN_BODY_CHARS)
-      belowSummaryLength++
+    // 本番と同じく Jina のメタデータ部を除いた本文で判定し (#828)、モデルにも渡す (#834)
+    const llmBody = jinaArticleBody(md)
+    if (llmBody.length <= SUMMARY_MIN_BODY_CHARS) belowSummaryLength++
     // 本番 (src/fetch-article.ts) と同じ抽出 (メタデータ部限定, #512 / 空の Title 行, #280)
     const title = extractJinaTitle(md)
 
@@ -583,7 +583,7 @@ async function buildReport(
 
     for (const model of models) {
       console.error(`  running: ${model}`)
-      const r = await deps.runModel(model, md, title)
+      const r = await deps.runModel(model, llmBody, title)
       // biome-ignore lint/style/noNonNullAssertion: key guaranteed by agg initialization above
       const a = agg.get(model)!
       const kind = recordResult(a, r)
