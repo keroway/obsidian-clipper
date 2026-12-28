@@ -160,6 +160,18 @@ describe('bookmarklet の結果表示', () => {
     expect(t[0].background).toBe('#dc2626')
   })
 
+  it.each([
+    [200, '{"ok":true}'],
+    [200, '{"ok":true,"path":""}'],
+    [200, '{"ok":true,"path":1}'],
+    [502, '{"ok":true,"path":"Inbox/x.md"}'],
+  ])('成功条件を欠く応答 (%i %s) は Saved にしない', async (status, body) => {
+    const t = await run(status, body)
+    expect(t).toEqual([
+      { text: `Error ${status}: ${body}`, background: '#dc2626' },
+    ])
+  })
+
   it('HTTP 200 の空オブジェクトは成功表示にしない', async () => {
     const t = await run(200, '{}')
     expect(t[0].text).toContain('Error 200')
