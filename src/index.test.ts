@@ -5708,6 +5708,60 @@ describe('POST /clip - auto tagging', () => {
     },
   )
 
+  /// #834: 長いメタデータが抜粋枠を埋めず、要約・タグ生成に本文が渡る。
+  it('sends the article body without the jina metadata header to the LLM (#834)', async () => {
+    const testEnv = env as typeof env & {
+      ENABLE_SUMMARY?: string
+      ENABLE_AUTO_TAGS?: string
+      AI: unknown
+    }
+    const article = 'B'.repeat(201)
+    const body = `Title: T\n\nURL Source: https://example.com/${'a'.repeat(6000)}\n\nMarkdown Content:\n${article}`
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => new Response(body, { status: 200 }),
+    )
+    const run = vi.fn(
+      async (
+        _model: string,
+        _input: { messages: { role: string; content: string }[] },
+      ) => ({ response: 'llm' }),
+    )
+
+    const original = {
+      summary: testEnv.ENABLE_SUMMARY,
+      autoTags: testEnv.ENABLE_AUTO_TAGS,
+      ai: testEnv.AI,
+    }
+    testEnv.ENABLE_SUMMARY = 'true'
+    testEnv.ENABLE_AUTO_TAGS = 'true'
+    testEnv.AI = { run } as unknown as typeof testEnv.AI
+    try {
+      const res = await SELF.fetch('http://example.com/clip', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${env.SHARED_SECRET}`,
+        },
+        body: JSON.stringify({
+          url: 'https://unknown-host-xyz.example/a/jina-long-header',
+        }),
+      })
+      expect(res.status).toBe(200)
+      const userPrompts = run.mock.calls.map(
+        ([, input]) => input.messages[1].content,
+      )
+      expect(userPrompts).toHaveLength(2)
+      for (const prompt of userPrompts) {
+        expect(prompt).toContain(article)
+        expect(prompt).not.toContain('URL Source')
+      }
+    } finally {
+      testEnv.ENABLE_SUMMARY = original.summary
+      testEnv.ENABLE_AUTO_TAGS = original.autoTags
+      testEnv.AI = original.ai
+    }
+  })
+
   /// #778: Workers AI の応答が出力上限に達したら、要約・タグとも失敗として返す。
   it('reports summaryFailed and tagsFailed when workers-ai hits max_tokens (#778)', async () => {
     const testEnv = env as typeof env & {

@@ -1490,6 +1490,20 @@ describe('buildReport', () => {
     )
   })
 
+  it('モデルには Jina のメタデータ部を除いた本文を渡す (#834)', async () => {
+    const article = 'B'.repeat(201)
+    const runModel = vi.fn(async (model: string, _md: string) =>
+      okResult(model, '要約'),
+    )
+    await buildReport(['https://example.com/article'], ['model-a'], {
+      fetchMarkdown: async () =>
+        `Title: T\n\nURL Source: https://example.com/${'a'.repeat(6000)}\n\nMarkdown Content:\n${article}`,
+      runModel,
+    })
+
+    expect(runModel.mock.calls[0]?.[1]).toBe(article)
+  })
+
   it('モデルの重複指定を一意化し、二重実行と負の未実行件数を防ぐ (#299)', async () => {
     const runModel = vi.fn(async (model: string) => okResult(model, '要約'))
     const report = await buildReport(

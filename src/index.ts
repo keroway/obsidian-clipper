@@ -357,11 +357,12 @@ async function handleUrlClip(c: AppContext, payload: UrlClipBody) {
   // 要約とタグ生成は互いに依存しない (受け入れ条件 #35: タグ生成は手動タグ 0 件のみ判定)。
   const hostTags = hostTagsFor(url, c.env)
   const manualTags = payload.tags ?? []
-  // 長さの判定には Jina のメタデータ部を含めない (#828)。Browser Rendering の応答は
-  // メタデータを持たないので解析しない (#552)。
-  const bodyLength = (
+  // 長さの判定 (#828) と LLM への入力 (#834) には Jina のメタデータ部を含めない。
+  // 抜粋は先頭から切るので、長いメタデータは本文を押し出す。Browser Rendering の
+  // 応答はメタデータを持たないので解析しない (#552)。保存するノートは原文のまま。
+  const llmBody =
     article.via === 'browser-rendering' ? articleMd : jinaArticleBody(articleMd)
-  ).length
+  const bodyLength = llmBody.length
   const wantSummary =
     isTrueVar(c.env.ENABLE_SUMMARY) && bodyLength > SUMMARY_MIN_BODY_CHARS
   // 固定タグだけで上限に達すると LLM タグは 1 件も保存できないので生成しない (#809)。
@@ -389,7 +390,7 @@ async function handleUrlClip(c: AppContext, payload: UrlClipBody) {
 
   const [summary, llmTags] = await Promise.all([
     wantSummary
-      ? summarizeWithProvider(c.env, articleMd, articleTitle, (reason) => {
+      ? summarizeWithProvider(c.env, llmBody, articleTitle, (reason) => {
           summaryFallbackReason = reason
         })
           .then((result) => {
@@ -414,7 +415,7 @@ async function handleUrlClip(c: AppContext, payload: UrlClipBody) {
           })
       : Promise.resolve(''),
     wantTags
-      ? generateTags(c.env, articleMd, articleTitle, (reason) => {
+      ? generateTags(c.env, llmBody, articleTitle, (reason) => {
           tagsFallbackReason = reason
         })
           .then((result) => {
