@@ -4526,66 +4526,39 @@ describe('POST /clip integration', () => {
   })
 
   /// title/note/selection は URL クリップにもサイズ上限が存在しなかった（#178）。
-  /// 本文取得（fetchArticle）より前に弾くため fetch のモックは不要。
-  it('MAX_TEXT_CLIP_BYTES を超える title を url クリップで 413 で拒否する', async () => {
-    const testEnv = env as typeof env & { MAX_TEXT_CLIP_BYTES?: string }
-    const original = testEnv.MAX_TEXT_CLIP_BYTES
-    testEnv.MAX_TEXT_CLIP_BYTES = '4'
-    try {
-      const res = await SELF.fetch('http://example.com/clip', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${env.SHARED_SECRET}`,
-        },
-        body: JSON.stringify({
-          url: 'https://example.com/article',
-          title: 'too long title',
-        }),
-      })
-      expect(res.status).toBe(413)
-      const json = (await res.json()) as { ok: boolean; error: string }
-      expect(json.ok).toBe(false)
-      expect(json.error).toContain('too large')
-    } finally {
-      testEnv.MAX_TEXT_CLIP_BYTES = original
-    }
-  })
-
-  it('MAX_TEXT_CLIP_BYTES を超える note/selection を url クリップで 413 で拒否する', async () => {
-    const testEnv = env as typeof env & { MAX_TEXT_CLIP_BYTES?: string }
-    const original = testEnv.MAX_TEXT_CLIP_BYTES
-    testEnv.MAX_TEXT_CLIP_BYTES = '4'
-    try {
-      const noteRes = await SELF.fetch('http://example.com/clip', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${env.SHARED_SECRET}`,
-        },
-        body: JSON.stringify({
-          url: 'https://example.com/article',
-          note: 'too long note',
-        }),
-      })
-      expect(noteRes.status).toBe(413)
-
-      const selectionRes = await SELF.fetch('http://example.com/clip', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${env.SHARED_SECRET}`,
-        },
-        body: JSON.stringify({
-          url: 'https://example.com/article',
-          selection: 'too long selection',
-        }),
-      })
-      expect(selectionRes.status).toBe(413)
-    } finally {
-      testEnv.MAX_TEXT_CLIP_BYTES = original
-    }
-  })
+  /// URL 自体 (27 バイト) は上限内に収め、対象フィールドだけを超過させる (#830)。
+  it.each(['title', 'note', 'selection'])(
+    'MAX_TEXT_CLIP_BYTES を超える %s を url クリップで 413 で拒否する',
+    async (field) => {
+      const testEnv = env as typeof env & { MAX_TEXT_CLIP_BYTES?: string }
+      const original = testEnv.MAX_TEXT_CLIP_BYTES
+      testEnv.MAX_TEXT_CLIP_BYTES = '32'
+      // 検査が抜けた場合に実ネットワークへ出ないようにする。
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(async () => new Response('should not be called'))
+      try {
+        const res = await SELF.fetch('http://example.com/clip', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${env.SHARED_SECRET}`,
+          },
+          body: JSON.stringify({
+            url: 'https://example.com/article',
+            [field]: 'a'.repeat(33),
+          }),
+        })
+        expect(res.status).toBe(413)
+        const json = (await res.json()) as { ok: boolean; error: string }
+        expect(json.ok).toBe(false)
+        expect(json.error).toBe(`${field} too large`)
+      } finally {
+        testEnv.MAX_TEXT_CLIP_BYTES = original
+        fetchSpy.mockRestore()
+      }
+    },
+  )
 
   /// tags 配列は要素単体の長さ上限（#180/#181）はあるが、配列全体のサイズ上限が
   /// 無かった（#183）。title/note/selection と同じく本文取得より前に弾く。
