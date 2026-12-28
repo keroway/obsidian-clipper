@@ -2424,6 +2424,28 @@ describe('fetchArticle', () => {
     expect(r.title).toBeUndefined()
   })
 
+  it('does not apply jina title extraction to browser-rendering markdown shaped like a jina response (#838)', async () => {
+    const markdown =
+      'Title: Meta\n\nURL Source: https://example.com/c\n\nMarkdown Content:\nBody.'
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const u = input.toString()
+      if (u.includes('/browser-rendering/markdown')) {
+        return new Response(
+          JSON.stringify({ success: true, result: markdown }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+      return new Response('unavailable', {
+        status: 503,
+        headers: { 'retry-after': '0' },
+      })
+    })
+
+    const r = await fetchArticle('https://example.com/c', brEnv)
+
+    expect(r).toEqual({ md: markdown, via: 'browser-rendering' })
+  })
+
   // ハッシュルートは Jina にフラグメントが届かないので使わない (#664)
   for (const url of [
     'https://example.com/#/articles/1',
@@ -5757,6 +5779,72 @@ describe('POST /clip - auto tagging', () => {
         expect(prompt).toContain('タイトル: T')
       }
     } finally {
+      testEnv.ENABLE_SUMMARY = original.summary
+      testEnv.ENABLE_AUTO_TAGS = original.autoTags
+      testEnv.AI = original.ai
+    }
+  })
+
+  /// #838: Browser Rendering の応答は Jina と同じ形でも切り出さない。区切り後は
+  /// 200 文字以下、全体は 200 文字超なので、切り出すと LLM が呼ばれなくなる。
+  it('judges and sends the whole browser-rendering markdown to the LLM (#838)', async () => {
+    const testEnv = env as typeof env & {
+      CF_ACCOUNT_ID?: string
+      BROWSER_RENDERING_API_TOKEN?: string
+      ENABLE_SUMMARY?: string
+      ENABLE_AUTO_TAGS?: string
+      AI: unknown
+    }
+    const article = 'B'.repeat(150)
+    const markdown = `Title: Meta\n\nURL Source: https://example.com/${'p'.repeat(100)}\n\nMarkdown Content:\n${article}`
+    expect(article.length).toBeLessThanOrEqual(200)
+    expect(markdown.length).toBeGreaterThan(200)
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+      input.toString().startsWith('https://r.jina.ai/')
+        ? new Response('busy', { status: 503, headers: { 'retry-after': '0' } })
+        : new Response(JSON.stringify({ success: true, result: markdown })),
+    )
+    const run = vi.fn(
+      async (
+        _model: string,
+        _input: { messages: { role: string; content: string }[] },
+      ) => ({ response: 'llm' }),
+    )
+
+    const original = {
+      account: testEnv.CF_ACCOUNT_ID,
+      token: testEnv.BROWSER_RENDERING_API_TOKEN,
+      summary: testEnv.ENABLE_SUMMARY,
+      autoTags: testEnv.ENABLE_AUTO_TAGS,
+      ai: testEnv.AI,
+    }
+    testEnv.CF_ACCOUNT_ID = 'acc-838'
+    testEnv.BROWSER_RENDERING_API_TOKEN = 'br-838'
+    testEnv.ENABLE_SUMMARY = 'true'
+    testEnv.ENABLE_AUTO_TAGS = 'true'
+    testEnv.AI = { run } as unknown as typeof testEnv.AI
+    try {
+      const res = await SELF.fetch('http://example.com/clip', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${env.SHARED_SECRET}`,
+        },
+        body: JSON.stringify({
+          url: 'https://unknown-host-xyz.example/a/br-jina-shaped',
+        }),
+      })
+      expect(res.status).toBe(200)
+      expect(
+        run.mock.calls.map(([, input]) => input.messages[0].content),
+      ).toEqual([SUMMARY_SYSTEM_PROMPT, AUTO_TAG_SYSTEM_PROMPT])
+      for (const [, input] of run.mock.calls) {
+        expect(input.messages[1].content).toContain(markdown)
+        expect(input.messages[1].content).not.toContain('タイトル: Meta')
+      }
+    } finally {
+      testEnv.CF_ACCOUNT_ID = original.account
+      testEnv.BROWSER_RENDERING_API_TOKEN = original.token
       testEnv.ENABLE_SUMMARY = original.summary
       testEnv.ENABLE_AUTO_TAGS = original.autoTags
       testEnv.AI = original.ai
