@@ -105,7 +105,7 @@ HTTP Shortcuts を入れる (どちらも無料・同一アプリ):
 | `duplicate` | `true` なら同じ正規化済み URL を保存済み。HTTP 200 のまま `ok: false` と既存の `path` が返り、新規保存はされない |
 | `path` | 保存先 (重複のときは既存ノートのパス) |
 | `error` | エラー応答のときだけ入る (例: `invalid url`) |
-| `fetchFailed` | 本文取得失敗 (URL とメモだけ保存) |
+| `fetchFailed` | 記事本文の取得失敗 (URL と、送信したメモ・抜粋は保存される) |
 | `summaryFailed` | 要約失敗 |
 | `tagsFailed` | タグ生成失敗 |
 | `indexFailed` | 重複検知インデックスの更新失敗 (理由は `indexFailReason`)。ノートは保存済みだが、この URL の新しいインデックスエントリは書き込まれていない。次回の同一 URL 再クリップの重複判定は既存エントリの有無に依存する |

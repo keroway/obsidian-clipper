@@ -123,7 +123,7 @@ flowchart LR
 
 ## リクエストフロー
 
-本文取得や要約が失敗しても、クリップ自体は失敗扱いにしません。Worker は `200 OK` を返し、少なくとも URL とユーザーメモを保存します。本文抽出失敗時はエラー内容を本文セクションに残します。
+本文取得や要約が失敗しても、クリップ自体は失敗扱いにしません。Worker は `200 OK` を返し、URL と、送信されたメモ (`note`)・抜粋 (`selection`) を保存します。欠けるのは記事本文だけで、本文抽出失敗時はエラー内容を本文セクションに残します。
 
 ```mermaid
 sequenceDiagram
@@ -294,7 +294,7 @@ bunx wrangler secret put CF_ACCOUNT_ID
 bunx wrangler secret put BROWSER_RENDERING_API_TOKEN
 ```
 
-ハッシュルート URL (フラグメントが `#/` または `#!` で始まるもの) は、フラグメントが Jina Reader に届かないため Jina には送りません。Browser Rendering を直接使い、未設定の場合は URL とメモだけを保存して取得失敗扱いにします。
+ハッシュルート URL (フラグメントが `#/` または `#!` で始まるもの) は、フラグメントが Jina Reader に届かないため Jina には送りません。Browser Rendering を直接使い、未設定の場合は記事本文なしで保存して取得失敗扱いにします。URL と、送信されたメモ (`note`)・抜粋 (`selection`) は保存されます。
 
 どちらかが未設定ならフォールバックは無効です。Browser Rendering は JavaScript 依存のページに有効な場合がありますが、レイテンシ増加と Cloudflare の利用料金に注意してください。取得経路は R2 オブジェクトの `customMetadata.via` に `jina`、`jina-retry`、`browser-rendering` のいずれかで記録されます。URL クリップは正規化した URL も `customMetadata.url` に記録しますが、`source` や `via` を含む custom metadata 全体のキーと値の合計 (UTF-8 バイト数) が R2 の上限である 8,192 バイトを超える場合は、`customMetadata.url` を省略します (URL が約 8 KB になる非常に長い場合です)。その場合も、URL の全文はノートの `source_url` に残ります。
 
@@ -378,7 +378,7 @@ Worker は `Content-Type` とボディの内容によって 3 種類の入力 (A
 
 JSON リクエストボディ全体の上限は `36 × MAX_TEXT_CLIP_BYTES + 64 KiB` (6 フィールド × `\uXXXX` エスケープによる最大 6 倍の膨張を見込んだ受信前の上限) で、`Content-Length` が無くても読み取り中に `413` で拒否されます (#237, #337)。解析後の `MAX_TEXT_CLIP_BYTES` は、そのクリップが使うフィールドに個別に適用されます。URL クリップでは `url`、`title`、`selection`、`note`、`tags` (全タグの合計) です。使わないフィールド (`markdown` / `text` / `image` / `embed`) にはフィールド単位の上限がなく、ボディ全体の上限にだけ数えられます。
 
-`MAX_TEXT_CLIP_BYTES` (既定 1 MiB) は、URL から取得した記事本文 (Jina Reader の応答、または Browser Rendering が返す Markdown) にも適用されます。入力フィールドの超過は `413` になりますが、取得本文の超過はエラー応答にしません。最終的に本文を取得できなかった場合は HTTP 200 で `ok: true`、`fetchFailed: true` を返し、超過した本文は含めず、URL とメモ (`note`) を保存します。
+`MAX_TEXT_CLIP_BYTES` (既定 1 MiB) は、URL から取得した記事本文 (Jina Reader の応答、または Browser Rendering が返す Markdown) にも適用されます。入力フィールドの超過は `413` になりますが、取得本文の超過はエラー応答にしません。最終的に本文を取得できなかった場合は HTTP 200 で `ok: true`、`fetchFailed: true` を返し、超過した本文は含めず、URL とメモ (`note`)・抜粋 (`selection`) を保存します。
 
 ##### タグの制限
 
