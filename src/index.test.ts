@@ -9111,6 +9111,28 @@ describe('POST /clip - structured clip event (ADR 0012)', () => {
     })
   })
 
+  it('keeps note and selection when the article body cannot be fetched (#839)', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+
+    // ハッシュルートかつ Browser Rendering 未設定なので、外部取得は一度も走らない
+    const res = await post({
+      url: 'https://example.com/#/obs-fetch-fail-839',
+      note: 'MEMO-839',
+      selection: 'SELECTION-839',
+    })
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { path: string }
+    expect(body).toMatchObject({ ok: true, fetchFailed: true })
+    expect(fetchSpy).not.toHaveBeenCalled()
+    const stored = await env.VAULT.get(body.path)
+    const content = await stored!.text()
+    expect(content).toContain('MEMO-839')
+    expect(content).toContain('> SELECTION-839')
+    expect(content).toContain('本文取得に失敗しました')
+  })
+
   it('flags indexFailed in the response and event when the index write is skipped (#456), and omits it normally', async () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})

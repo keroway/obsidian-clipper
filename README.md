@@ -123,7 +123,7 @@ flowchart LR
 
 ## Request flow
 
-Article fetching and summarization failures do not make the clip fail. The Worker still returns `200 OK` and saves the URL and user note, with the fetch error recorded in the body section when content extraction fails.
+Article fetching and summarization failures do not make the clip fail. The Worker still returns `200 OK` and saves the URL together with the `note` and `selection` (excerpt) you sent. Only the article body is missing: the fetch error is recorded in the body section when content extraction fails.
 
 ```mermaid
 sequenceDiagram
@@ -294,7 +294,7 @@ bunx wrangler secret put CF_ACCOUNT_ID
 bunx wrangler secret put BROWSER_RENDERING_API_TOKEN
 ```
 
-Hash-route URLs (a fragment starting with `#/` or `#!`) are not sent to Jina Reader, because the fragment would never reach it. The Worker uses Browser Rendering directly for them; without it, the clip is saved with only the URL and your note, and marked as a fetch failure.
+Hash-route URLs (a fragment starting with `#/` or `#!`) are not sent to Jina Reader, because the fragment would never reach it. The Worker uses Browser Rendering directly for them; without it, the clip is saved without the article body and marked as a fetch failure. The URL and the `note` and `selection` (excerpt) you sent are still saved.
 
 If either secret is missing, the fallback is disabled. Browser Rendering can improve extraction for JavaScript-heavy pages, but it adds latency and may incur Cloudflare usage costs. The selected fetch path is recorded in R2 object `customMetadata.via` as `jina`, `jina-retry`, or `browser-rendering`. URL clips also record the normalized URL in `customMetadata.url`, but it is omitted for very long URLs (about 8 KB) that would exceed the R2 custom metadata limit of 8,192 bytes; the note still keeps the full URL in `source_url`.
 
@@ -378,7 +378,7 @@ Any request whose `Content-Type` does not start with `multipart/form-data` is re
 
 The whole JSON request body is capped at `36 × MAX_TEXT_CLIP_BYTES + 64 KiB` (6 fields × up to 6x expansion from `\uXXXX` escapes; a pre-parse limit) and rejected with `413` while reading, even without `Content-Length` (#237, #337). After parsing, `MAX_TEXT_CLIP_BYTES` is applied separately to each field the clip uses: `url`, `title`, `selection`, `note` and `tags` (all tags combined) for a URL clip. Unused fields (`markdown` / `text` / `image` / `embed`) have no per-field limit and only count toward the whole-body cap.
 
-`MAX_TEXT_CLIP_BYTES` (default 1 MiB) also caps the article body fetched from the URL (the Jina Reader response, or the Markdown returned by Browser Rendering). Unlike an oversized input field, which returns `413`, an article body over the cap is not an error response: if no body can be obtained in the end, the request returns HTTP 200 with `ok: true` and `fetchFailed: true`, and the note keeps the URL and your memo (`note`) without the oversized body.
+`MAX_TEXT_CLIP_BYTES` (default 1 MiB) also caps the article body fetched from the URL (the Jina Reader response, or the Markdown returned by Browser Rendering). Unlike an oversized input field, which returns `413`, an article body over the cap is not an error response: if no body can be obtained in the end, the request returns HTTP 200 with `ok: true` and `fetchFailed: true`, and the note keeps the URL, your memo (`note`) and the excerpt (`selection`) without the oversized body.
 
 ##### Tag limits
 
