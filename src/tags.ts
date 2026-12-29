@@ -169,6 +169,11 @@ export function hasValidTag(tags: string[]): boolean {
   return tags.some((t) => normalizeTag(t) !== '')
 }
 
+// LLM 応答の装飾。残すと '1-ai' や 'タグ-ai' が有効タグになる (#842)。
+// 番号は直後の空白を必須にして、'3.5' のような値を変えない。
+const RESPONSE_LABEL_RE = /^\s*(?:タグ|tags)\s*[:：]/i
+const LIST_NUMBER_RE = /^\s*\d+[.)]\s+/
+
 export function parseTagList(s: string): string[] {
   // 正規化・無効値除去・重複排除を先に行い、そのあと出現順で上限まで採用する。
   // 先に切り詰めると、先頭の無効候補や重複が枠を消費して有効なタグが落ちる (#507)。
@@ -176,7 +181,8 @@ export function parseTagList(s: string): string[] {
   const out: string[] = []
   // 返すのは trim 済みの元文字列 (最終的な正規化は mergeTags が行う)。
   // 改行は CR / LF / CRLF のいずれも区切りとする (#553)。CRLF で生じる空要素は下で捨てる。
-  for (const raw of s.split(/[,，\r\n、]/)) {
+  for (const item of s.replace(RESPONSE_LABEL_RE, '').split(/[,，\r\n、]/)) {
+    const raw = item.replace(LIST_NUMBER_RE, '')
     const n = normalizeTag(raw)
     if (!n || seen.has(n)) continue
     seen.add(n)

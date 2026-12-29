@@ -1965,6 +1965,29 @@ describe('parseTagList（#507）', () => {
       '開発',
     ])
   })
+
+  it.each([
+    ['番号付きリスト (.)', '1. AI\n2. Rust\n3. Cloudflare'],
+    ['番号付きリスト ())', '1) AI\n2) Rust\n3) Cloudflare'],
+    ['英語ラベル', 'Tags: AI, Rust, Cloudflare'],
+    ['日本語ラベル', 'タグ: AI, Rust, Cloudflare'],
+    ['全角コロンのラベル', 'タグ：AI, Rust, Cloudflare'],
+    ['ラベル行と番号付きリスト', 'タグ:\n1. AI\n2. Rust\n3. Cloudflare'],
+  ])('%s の番号やラベルをタグに含めない (#842)', (_name, response) => {
+    expect(mergeTags(parseTagList(response))).toEqual([
+      'ai',
+      'rust',
+      'cloudflare',
+    ])
+  })
+
+  it('直後に空白の無い数字や途中のラベル風の語は変えない (#842)', () => {
+    expect(parseTagList('3.5, 1)a, html-tags')).toEqual([
+      '3.5',
+      '1)a',
+      'html-tags',
+    ])
+  })
 })
 
 describe('hostTagsFor', () => {
