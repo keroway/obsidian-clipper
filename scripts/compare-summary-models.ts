@@ -65,7 +65,8 @@ const DEFAULT_CANDIDATE_MODELS = [
 // ASCII は許可。ここに当たる文字が出たら「混入あり」とフラグする。
 const FOREIGN_SCRIPTS: Array<{ name: string; re: RegExp }> = [
   { name: 'Cyrillic', re: /[Ѐ-ӿ]/ },
-  { name: 'Hangul', re: /[가-힯ᄀ-ᇿ]/ },
+  // 互換字母 (ㄱ, ㅋ) や半角字母も拾うため、ブロックではなく Script で判定する (#847)。
+  { name: 'Hangul', re: /\p{Script=Hangul}/u },
   { name: 'Thai', re: /[฀-๿]/ },
   { name: 'Arabic', re: /[؀-ۿ]/ },
   { name: 'Devanagari', re: /[ऀ-ॿ]/ },
