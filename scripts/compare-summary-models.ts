@@ -158,6 +158,13 @@ function parseArgs(argv: string[]): {
       }
     }
   }
+  // 記事 URL がモデル ID に混ざるとレポート・標準エラー・API パスへ複製されるため、
+  // 値を表示せず引数エラーにする (#846)。
+  if (modelsSpecified && models.some(isHttpUrl)) {
+    errors.push(
+      '--models に http / https の URL が含まれています。モデル ID だけを指定し、記事 URL は独立した引数にしてください。',
+    )
+  }
   return { models, urls, modelsSpecified, errors }
 }
 

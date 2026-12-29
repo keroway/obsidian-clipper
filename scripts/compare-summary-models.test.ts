@@ -383,6 +383,22 @@ describe('parseArgs (#480)', () => {
     expect(r.urls).toEqual(['https://example.com/a'])
   })
 
+  it.each([
+    [['--models=https://example.test/article']],
+    [['--models=@cf/a,https://example.test/article']],
+    [['--models=@cf/a, HTTP://example.test/article']],
+    [['--models=https:example.test/article']],
+    [['--models', '@cf/a,https://example.test/article']],
+  ])(
+    '--models の候補に URL がある %j は値を出さず引数エラー (#846)',
+    (args) => {
+      const r = parseArgs(args)
+      expect(r.errors).toEqual([
+        '--models に http / https の URL が含まれています。モデル ID だけを指定し、記事 URL は独立した引数にしてください。',
+      ])
+    },
+  )
+
   it('正常な引数では errors が空 (#510)', () => {
     const r = parseArgs(['--models', '@cf/x', 'https://example.com/a'])
     expect(r.errors).toEqual([])
