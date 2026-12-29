@@ -230,13 +230,16 @@ export async function saveImageClip(
   ): Promise<{ notePath: string; tags: string[] }> => {
     const stamp = jstStamp(now)
     const origName = file.name?.replace(/\.[a-zA-Z0-9]+$/, '') ?? ''
-    const slug = makeSlug(origName, 'image')
+    // 空白だけの title は未指定扱いにし、空の見出しを作らない (#547)。指定が
+    // あればノート名と source_title の両方に同じ値を使う (#843)。
+    const noteTitle =
+      typeof title === 'string' ? title.trim() || undefined : undefined
+    const slug = makeSlug(noteTitle ?? origName, 'image')
     const uniq = crypto.randomUUID().slice(0, 8)
     const tags = mergeTags(['clipped', ...manualTags])
     const noteBody = renderNote({
       source: 'image-clip',
-      // 空白だけの title は未指定扱いにし、空の見出しを作らない (#547)
-      title: typeof title === 'string' && title.trim() ? title : undefined,
+      title: noteTitle,
       note: typeof note === 'string' ? note : undefined,
       tags,
       body: `![[${embedTarget}]]`,

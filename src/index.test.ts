@@ -8328,6 +8328,43 @@ describe('POST /clip - image clip', () => {
     expect(content).toContain('![[Attachments/')
   })
 
+  it('title は前後の空白を除いてノート名と source_title に使う。新規・重複の両経路 (#843)', async () => {
+    for (const duplicate of [false, true]) {
+      const res = await postImage(
+        { title: '  レシート 12月  ' },
+        'image.png',
+        pngBytes(184),
+      )
+      expect(res.status).toBe(200)
+      const json = (await res.json()) as {
+        duplicate?: boolean
+        path: string
+        notePath: string
+      }
+      expect(json.duplicate ?? false).toBe(duplicate)
+      expect(json.notePath).toMatch(
+        /Inbox\/\d{4}-\d{2}-\d{2}_\d{6}_レシート 12月_[0-9a-f]{8}\.md$/,
+      )
+      expect(json.path).toMatch(/_image_[0-9a-f]{8}\.png$/)
+
+      const stored = await env.VAULT.get(json.notePath)
+      // biome-ignore lint/style/noNonNullAssertion: notePath が返るのでノートは存在する
+      const content = await stored!.text()
+      expect(content).toContain('source_title: "レシート 12月"\n')
+    }
+  })
+
+  it('空白だけの title では画像のファイル名をノート名に使う (#843)', async () => {
+    const res = await postImage(
+      { embed: '1', title: ' 　 ' },
+      'receipt-843.png',
+      pngBytes(185),
+    )
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as { notePath: string }
+    expect(json.notePath).toMatch(/_receipt-843_[0-9a-f]{8}\.md$/)
+  })
+
   it('ATTACHMENTS_FOLDER に Wiki リンク特殊文字があり埋め込み指定なら画像 PUT 前に 400 (#426)', async () => {
     const testEnv = env as typeof env & { ATTACHMENTS_FOLDER?: string }
     const original = testEnv.ATTACHMENTS_FOLDER
