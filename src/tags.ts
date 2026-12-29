@@ -57,7 +57,7 @@ export function normalizeTag(input: string): string {
     .map(trimSeparators)
     .filter(Boolean)
     .join('/')
-  if (trimmed.length <= MAX_TAG_LENGTH) return trimmed
+  if (trimmed.length <= MAX_TAG_LENGTH) return dropNumericOnly(trimmed)
   // 長さ上限で切り詰めた末尾に - / _ や区切りの / が残る場合は、それも取り除く。
   let cut = MAX_TAG_LENGTH
   // サロゲートペア (𠮷 等) の途中では切らない (#676)。
@@ -65,7 +65,13 @@ export function normalizeTag(input: string): string {
   while (cut > 0 && '-_/'.includes(trimmed.charAt(cut - 1))) {
     cut--
   }
-  return trimmed.slice(0, cut)
+  return dropNumericOnly(trimmed.slice(0, cut))
+}
+
+// Obsidian のタグは数字以外の文字を 1 つ以上含む必要がある (#756)。
+// https://help.obsidian.md/tags
+function dropNumericOnly(tag: string): string {
+  return /^\p{N}+$/u.test(tag) ? '' : tag
 }
 
 // 先頭/末尾の - と _ を除去する。正規表現の末尾アンカー繰り返し (ReDoS) を避けるため
@@ -170,7 +176,7 @@ export function hasValidTag(tags: string[]): boolean {
 }
 
 // LLM 応答の装飾。残すと '1-ai' や 'タグ-ai' が有効タグになる (#842)。
-// 番号は直後の空白を必須にして、'3.5' のような値を変えない。
+// 番号は直後の空白を必須にして、'3.5版' のような値を変えない。
 const RESPONSE_LABEL_RE = /^\s*(?:タグ|tags)\s*[:：]/i
 const LIST_NUMBER_RE = /^\s*\d+[.)]\s+/
 

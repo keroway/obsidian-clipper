@@ -47,6 +47,7 @@ import {
 } from './prompts'
 import {
   autoTagsEnabled,
+  hasValidTag,
   hostTagsFor,
   mergeTags,
   normalizeTag,
@@ -1740,6 +1741,21 @@ describe('normalizeTag', () => {
     expect(normalizeTag('***')).toBe('')
   })
 
+  /// #756: 数字だけのタグは Obsidian で無効なので捨てる。
+  it.each([
+    ['2026', ''],
+    ['２０２６', ''],
+    ['1️⃣', ''],
+    ['٢٠٢٦', ''],
+    ['-2026-', ''],
+    [`${'1'.repeat(60)}a`, ''],
+    ['2024-01', '2024-01'],
+    ['y2026', 'y2026'],
+    ['2026年', '2026年'],
+  ])('drops tags made only of digits: %s', (input, expected) => {
+    expect(normalizeTag(input)).toBe(expected)
+  })
+
   /// #676: 許可範囲外の文字が 1 文字ずつ黙って削除され、佐々木が佐木になっていた。
   it.each([
     ['佐々木', '佐々木'],
@@ -1758,7 +1774,7 @@ describe('normalizeTag', () => {
   it.each([
     ['❤️', ''],
     ['a❤️', 'a'],
-    ['1️⃣', '1'],
+    ['a1️⃣', 'a1'],
     ['葛\u{E0100}', '葛'],
     ['´', ''],
     ['a-́b', 'a-b'],
@@ -1839,6 +1855,12 @@ describe('parseTagList（#507）', () => {
     expect(parseTagList('***, ***, ***, Obsidian')).toEqual(['Obsidian'])
   })
 
+  it('数字だけの候補は枠を消費せず、有効な手動タグにも数えない (#756)', () => {
+    expect(parseTagList('2024, rust')).toEqual(['rust'])
+    expect(mergeTags(['clipped', '2026'])).toEqual(['clipped'])
+    expect(hasValidTag(['2026'])).toBe(false)
+  })
+
   it('重複が枠を消費せず、重複排除後に3件まで採用する', () => {
     expect(
       parseTagList('Obsidian, Obsidian, Obsidian, Markdown, Dataview, Extra'),
@@ -1891,8 +1913,8 @@ describe('parseTagList（#507）', () => {
   })
 
   it('直後に空白の無い数字や途中のラベル風の語は変えない (#842)', () => {
-    expect(parseTagList('3.5, 1)a, html-tags')).toEqual([
-      '3.5',
+    expect(parseTagList('3.5版, 1)a, html-tags')).toEqual([
+      '3.5版',
       '1)a',
       'html-tags',
     ])
