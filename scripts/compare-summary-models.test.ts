@@ -1011,6 +1011,44 @@ describe('runModel', () => {
     },
   )
 
+  it.each([
+    ['音節', '要約 가', ['Hangul']],
+    ['字母', '要約 ᄀ', ['Hangul']],
+    ['互換字母 1 文字', '要約 ㄱ', ['Hangul']],
+    ['互換字母の連続', '要約 ㅋㅋㅋ', ['Hangul']],
+    ['日本語のみ', '日本語の要約', []],
+  ])(
+    'Hangul の%sを判定してレポートに集計する (#847)',
+    async (_name, response, foreign) => {
+      const original = globalThis.fetch
+      globalThis.fetch = (async () =>
+        jsonResponse({
+          success: true,
+          result: { response },
+        })) as unknown as typeof fetch
+      try {
+        const r = await runModel('acc', 'tok', 'model-a', 'body', undefined)
+        expect(r.foreign).toEqual(foreign)
+
+        const report = await buildReport(
+          ['https://hangul.example'],
+          ['model-a'],
+          {
+            fetchMarkdown: async () => 'Title: Hangul\n本文'.repeat(10),
+            runModel: async () => r,
+          },
+        )
+        const hit = foreign.length > 0
+        expect(report.includes('⚠ 他言語混入: Hangul')).toBe(hit)
+        expect(report).toMatch(
+          new RegExp(`\\| \`model-a\` \\|.*\\| ${hit ? 1 : 0}/1 \\|`),
+        )
+      } finally {
+        globalThis.fetch = original
+      }
+    },
+  )
+
   it('response 欠落は空要約のまま扱う (#285)', async () => {
     const original = globalThis.fetch
     globalThis.fetch = (async () =>
