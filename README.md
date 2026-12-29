@@ -424,6 +424,8 @@ Saved with `source: text-clip` frontmatter (no `source_url`), under `INBOX_FOLDE
 | `tags` | text field | No | Tags for the optional embed note, separated by commas (`,`), Japanese commas (`、`) or full-width commas (`，`). |
 | `embed` | text field | No | Set to `1` (or supply `title`/`note`/`tags`) to also generate a companion note in `INBOX_FOLDER` embedding the image with `![[...]]`. Omitted by default — only the image is saved. |
 
+The embed note's file name is derived from `title` (surrounding whitespace removed; also saved as `source_title`). Without a `title`, or with a blank one, it is derived from the image file name. The image file itself is always named after the uploaded file name.
+
 `image`, `embed`, `title`, `note` and `tags` may each appear only once. Sending multiple parts with the same one of these names returns `400` and saves nothing.
 
 Image clips do not use `url`, `selection`, `markdown` or `text`. Non-empty values are not saved; the field names are reported in a warning log and the webhook (the image is still saved). Repeating one of these four parts is not an error by itself.
