@@ -1381,6 +1381,24 @@ describe('buildReport', () => {
   )
 
   it.each([
+    ['~~~sh\n# shell comment\n~~~\n# Article'],
+    ['\uFEFF~~~sh\n# shell comment\n~~~\n# Article'],
+    ['# Article'],
+    ['\uFEFF# Article'],
+  ])(
+    '本文先頭の BOM の有無によらず記事見出しを選ぶ: %j (#848)',
+    async (body) => {
+      const report = await buildReport(['https://example.com/a'], ['model-a'], {
+        fetchMarkdown: async () =>
+          `Title:\nURL Source: https://example.com/a\nMarkdown Content:\n${body}`,
+        runModel: async (model) => okResult(model, '要約'),
+      })
+
+      expect(report).toContain('\n## Article\n')
+    },
+  )
+
+  it.each([
     ['CRLF', '\r\n'],
     ['CR', '\r'],
     ['LF', '\n'],

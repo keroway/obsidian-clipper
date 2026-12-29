@@ -436,7 +436,8 @@ function deriveHeading(md: string): string | undefined {
   // フェンス内の行 (シェルのコメントなど) は見出しではない (#587)。
   // 開閉の条件は CommonMark 4.5: 閉じは同じ記号で開き以上の長さ、閉じ忘れは末尾まで。
   let fence: string | undefined
-  for (const line of md.split(/\r\n|\r|\n/)) {
+  // 本文先頭の BOM は行頭の判定を妨げるので除く (#848)
+  for (const line of md.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/)) {
     if (fence) {
       const close = line.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/)?.[1]
       if (close?.startsWith(fence)) fence = undefined
@@ -580,7 +581,8 @@ async function buildReport(
     const title = extractJinaTitle(md)
 
     // 末尾の `#` 列は ATX 見出しの閉じ記号になるため先頭だけエスケープする (#600, #604)
-    const heading = (title ?? deriveHeading(md))?.replace(
+    // メタデータ部の後ろにある BOM を本文先頭として扱えるよう、本文を渡す (#848)
+    const heading = (title ?? deriveHeading(llmBody))?.replace(
       /(^|[ \t])(#+[ \t]*)$/,
       '$1\\$2',
     )
