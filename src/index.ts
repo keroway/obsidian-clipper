@@ -124,8 +124,10 @@ app.use(
 app.use(
   '/clip',
   bearerAuth({
-    verifyToken: (token: string, c: AppContext) =>
-      timingSafeEqual(token, c.env.SHARED_SECRET),
+    // 未設定のまま比較すると 'undefined' というトークンが通るので、先に拒否する
+    verifyToken: async (token: string, c: AppContext) =>
+      Boolean(c.env.SHARED_SECRET) &&
+      (await timingSafeEqual(token, c.env.SHARED_SECRET)),
   }),
 )
 
