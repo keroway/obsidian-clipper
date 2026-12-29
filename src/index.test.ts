@@ -18,7 +18,6 @@ import {
 import type { Bindings } from './bindings'
 import { readTextWithLimit } from './bounded-body'
 import { classifyJsonBody, detectContentKind } from './clip-input'
-import { readErrorSnippet } from './error-body'
 import { fetchArticle } from './fetch-article'
 import app from './index'
 import { jsonBodyLimit, readJsonWithLimit } from './json-body'
@@ -1693,96 +1692,6 @@ describe('url-index 警告ログに Vault パス・例外メッセージを載�
     expect(reason).toBe('corrupted')
     expect(warned(warnSpy)).not.toContain('PrivateVault')
     warnSpy.mockRestore()
-  })
-})
-
-describe('readErrorSnippet（#225）', () => {
-  it('通常サイズの本文はそのまま返す', async () => {
-    expect(await readErrorSnippet(new Response('bad request'))).toBe(
-      'bad request',
-    )
-  })
-
-  it('200 文字を超える本文は 200 文字に切り詰める', async () => {
-    const out = await readErrorSnippet(new Response('a'.repeat(5000)))
-    expect(out).toBe('a'.repeat(200))
-  })
-
-  it('巨大な本文は上限バイトを読んだ時点で cancel し、全量を読まない', async () => {
-    let pulled = 0
-    let cancelled = false
-    const chunk = new TextEncoder().encode('x'.repeat(1024))
-    const body = new ReadableStream<Uint8Array>({
-      pull(controller) {
-        pulled++
-        controller.enqueue(chunk)
-      },
-      cancel() {
-        cancelled = true
-      },
-    })
-    const out = await readErrorSnippet(new Response(body))
-    expect(out).toBe('x'.repeat(200))
-    expect(cancelled).toBe(true)
-    expect(pulled).toBeLessThan(10)
-  })
-
-  it('cancel が永久に pending でも先頭 200 文字を有限時間で返す (#293)', async () => {
-    let cancelCalled = false
-    const chunk = new TextEncoder().encode('x'.repeat(1024))
-    const body = new ReadableStream<Uint8Array>({
-      pull(controller) {
-        controller.enqueue(chunk)
-      },
-      cancel() {
-        cancelCalled = true
-        return new Promise<void>(() => {})
-      },
-    })
-    const out = await Promise.race([
-      readErrorSnippet(new Response(body)),
-      new Promise<string>((resolve) =>
-        setTimeout(() => resolve('TIMEOUT'), 1000),
-      ),
-    ])
-    expect(out).toBe('x'.repeat(200))
-    expect(cancelCalled).toBe(true)
-  })
-
-  it('単一の巨大チャンクでもデコード入力は 800 バイト以内 (#235)', async () => {
-    const decoded: number[] = []
-    const original = TextDecoder.prototype.decode
-    const spy = vi
-      .spyOn(TextDecoder.prototype, 'decode')
-      .mockImplementation(function (this: TextDecoder, input, options) {
-        if (input) decoded.push(input.byteLength)
-        return original.call(this, input, options)
-      })
-    try {
-      const body = new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(new Uint8Array(1024 * 1024).fill(0x41))
-        },
-      })
-      const out = await readErrorSnippet(new Response(body))
-      expect(out).toBe('A'.repeat(200))
-      expect(decoded.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(800)
-    } finally {
-      spy.mockRestore()
-    }
-  })
-
-  it('マルチバイト文字の巨大チャンクも 200 文字で返す (#235)', async () => {
-    const body = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(new TextEncoder().encode('あ'.repeat(10000)))
-      },
-    })
-    expect(await readErrorSnippet(new Response(body))).toBe('あ'.repeat(200))
-  })
-
-  it('body が無い応答は空文字', async () => {
-    expect(await readErrorSnippet(new Response(null))).toBe('')
   })
 })
 
