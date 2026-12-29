@@ -55,7 +55,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 5. JST タイムスタンプ + サニタイズ済みタイトルで `YYYY-MM-DD_HHMMSS_<slug>.md` を組み立て、`${VAULT_PREFIX}${INBOX_FOLDER}/${filename}` を key として `c.env.VAULT.put`。
 6. Obsidian 側は Remotely Save が R2 を pull することでノートを取り込む (Worker は Obsidian に直接触らない)。
 
-**重複検知** (`src/url-index.ts`, ADR 0003 / 0010): `Inbox/.index/urls.json` に `sha1(url) → { path, createdAt }` を保持。同じ正規化済み URL が再クリップされ、**かつ index が指すファイルが R2 上に実在する**場合のみ `duplicate: true` を返す (`VAULT.head()` で確認)。Inbox から移動/削除済みなら再クリップを許可。index 更新は R2 の条件付き PUT (`onlyIf`) による楽観ロック (`writeUrlIndexCAS`) で、同時クリップの lost update を防ぐ。`?refresh=1` は重複を無視して新しいキーに新しいノートを保存し、index の `path` をそのキーに更新する。既存ノートは上書きも削除もしない。
+**重複検知** (`src/url-index.ts`, ADR 0003 / 0010): `Inbox/.index/urls.json` に `sha1(url) → { path, createdAt }` を保持。同じ正規化済み URL が再クリップされ、**かつ index が指すファイルが R2 上に実在する**場合のみ `duplicate: true` を返す (`VAULT.head()` で確認)。Inbox から移動/削除済みなら再クリップを許可。index 更新は R2 の条件付き PUT (`onlyIf`) による楽観ロック (`writeUrlIndexCAS`) で、同時クリップの lost update を防ぐ。`?refresh=1` は重複を無視して新しいキーに新しいノートを保存し、index の `path` をそのキーに更新する (更新に失敗すると応答に `indexFailed: true` が付き、以前の `path` が残る)。既存ノートは上書きも削除もしない。
 
 **失敗ポリシー**: 本文取得失敗 / 要約失敗のどちらも握り潰して 200 を返す。Jina 失敗時は `fetchErr` を本文セクションに残す。要約失敗は `console.warn` に加えて応答に `summaryFailed: true` を付け、`NOTIFY_WEBHOOK_URL` があれば Webhook でも通知する (本文取得・タグ生成・index 更新の失敗フラグは README の応答の節を参照)。URL とユーザメモだけでも保存されるのが MVP の合意なので、ここで HTTPException を投げないこと。
 ノートの保存に成功すれば HTTP 200 / `ok: true` のままなので、モデル廃止などで要約が全件失敗しても、`summaryFailed` を見ないクライアントには**成功に見える**。`summarized: false` は要約が無効・本文が短い場合にも返るため、それだけでは失敗と判定できない。`NOTIFY_WEBHOOK_URL` を必ず設定し、要約欠落を疑うときは `wrangler tail` で `summarize failed` を見る (ADR 0013)。
