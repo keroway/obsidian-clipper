@@ -4500,6 +4500,31 @@ describe('POST /clip integration', () => {
     expect(res.status).toBe(401)
   })
 
+  // 未設定の env 値は timingSafeEqual 内で 'undefined' / 'null' として
+  // ハッシュされるため、同じ文字列のトークンで認証が通ってしまっていた。
+  it.each([
+    ['undefined', undefined],
+    ['null', null],
+    ['anything', ''],
+  ])(
+    'SHARED_SECRET が未設定なら Bearer %s を 401 で拒否する',
+    async (token, secret) => {
+      const res = await app.request(
+        '/clip',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: '{}',
+        },
+        { ...env, SHARED_SECRET: secret } as unknown as Bindings,
+      )
+      expect(res.status).toBe(401)
+    },
+  )
+
   it('returns 400 for invalid JSON body', async () => {
     const res = await SELF.fetch('http://example.com/clip', {
       method: 'POST',
