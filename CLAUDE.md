@@ -92,7 +92,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `src/json-body.ts` — JSON 経路のリクエストボディを上限付きで読み取り・UTF-8 fatal 検証して解析 (`readJsonWithLimit` / `readBodyWithLimit`, #237)
   - `src/multipart-utf8.ts` — 画像クリップ (multipart) の文字列パートが不正 UTF-8 を含まないかを生バイト列で検証 (#331)
   - `src/bounded-body.ts` — 外部 API 応答本文を上限付きで読む (`readTextWithLimit`) / 読まない本文の cancel (`releaseBody`) (#222, #270)
-  - `src/error-body.ts` — 非 2xx 応答本文の先頭だけを上限付きで読みエラー詳細にする (`readErrorSnippet`, #225)
   - `src/llm.ts` — 要約・タグ生成 (Workers AI / Anthropic 呼び出し)
   - `src/prompts.ts` — 要約・タグ生成のプロンプト定数 (`scripts/compare-summary-models.ts` と共有)
   - `src/tags.ts` — タグ正規化・統合・ホスト名 allowlist
