@@ -55,10 +55,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 5. JST タイムスタンプ + サニタイズ済みタイトルで `YYYY-MM-DD_HHMMSS_<slug>.md` を組み立て、`${VAULT_PREFIX}${INBOX_FOLDER}/${filename}` を key として `c.env.VAULT.put`。
 6. Obsidian 側は Remotely Save が R2 を pull することでノートを取り込む (Worker は Obsidian に直接触らない)。
 
-**重複検知** (`src/url-index.ts`, ADR 0003 / 0010): `Inbox/.index/urls.json` に `sha1(url) → { path, createdAt }` を保持。同じ正規化済み URL が再クリップされ、**かつ index が指すファイルが R2 上に実在する**場合のみ `duplicate: true` を返す (`VAULT.head()` で確認)。Inbox から移動/削除済みなら再クリップを許可。index 更新は R2 の条件付き PUT (`onlyIf`) による楽観ロック (`writeUrlIndexCAS`) で、同時クリップの lost update を防ぐ。`?refresh=1` で重複を無視して上書き保存。
+**重複検知** (`src/url-index.ts`, ADR 0003 / 0010): `Inbox/.index/urls.json` に `sha1(url) → { path, createdAt }` を保持。同じ正規化済み URL が再クリップされ、**かつ index が指すファイルが R2 上に実在する**場合のみ `duplicate: true` を返す (`VAULT.head()` で確認)。Inbox から移動/削除済みなら再クリップを許可。index 更新は R2 の条件付き PUT (`onlyIf`) による楽観ロック (`writeUrlIndexCAS`) で、同時クリップの lost update を防ぐ。`?refresh=1` は重複を無視して新しいキーに新しいノートを保存し、index の `path` をそのキーに更新する。既存ノートは上書きも削除もしない。
 
-**失敗ポリシー**: 本文取得失敗 / 要約失敗のどちらも握り潰して 200 を返す。Jina 失敗時は `fetchErr` を本文セクションに残し、要約失敗は `console.warn` のみ。URL とユーザメモだけでも保存されるのが MVP の合意なので、ここで HTTPException を投げないこと。
-握り潰す設計なので、モデル廃止などで要約が全件失敗しても**クライアントからは成功に見える**。`NOTIFY_WEBHOOK_URL` を必ず設定し、要約欠落を疑うときは `wrangler tail` で `summarize failed` を見る (ADR 0013)。
+**失敗ポリシー**: 本文取得失敗 / 要約失敗のどちらも握り潰して 200 を返す。Jina 失敗時は `fetchErr` を本文セクションに残す。要約失敗は `console.warn` に加えて応答に `summaryFailed: true` を付け、`NOTIFY_WEBHOOK_URL` があれば Webhook でも通知する (本文取得・タグ生成・index 更新の失敗フラグは README の応答の節を参照)。URL とユーザメモだけでも保存されるのが MVP の合意なので、ここで HTTPException を投げないこと。
+ノートの保存に成功すれば HTTP 200 / `ok: true` のままなので、モデル廃止などで要約が全件失敗しても、`summaryFailed` を見ないクライアントには**成功に見える**。`summarized: false` は要約が無効・本文が短い場合にも返るため、それだけでは失敗と判定できない。`NOTIFY_WEBHOOK_URL` を必ず設定し、要約欠落を疑うときは `wrangler tail` で `summarize failed` を見る (ADR 0013)。
 
 **バインディング** (`wrangler.jsonc`):
 
@@ -86,6 +86,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `src/url.ts` — `normalizeUrl` / `hostname`
   - `src/clip-input.ts` — `POST /clip` の入力種別判別 (URL / テキスト・Markdown / multipart, ADR 0011)
   - `src/fetch-article.ts` — Jina Reader 取得 + リトライ + Browser Rendering フォールバック (URL クリップ用)
+  - `src/jina-body.ts` — Jina 応答のヘッダーのみ判定とタイトル抽出 (`isJinaHeaderOnly` / `extractJinaTitle`)。`scripts/compare-summary-models.ts` と共有
   - `src/text-clip.ts` — テキスト/Markdown クリップの本文生成 + R2 書き込み (ADR 0011)
   - `src/image-clip.ts` — 画像クリップの multipart パース・重複検知・R2 書き込み・インデックス更新 (CAS)・埋め込みノート生成 (ADR 0011)
   - `src/attachment.ts` — 画像添付の MIME/サイズ検証 (ADR 0011)
@@ -103,15 +104,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `src/observe.ts` — クリップ 1 件 1 行の構造化イベント (ADR 0012)。機密を載せない
   - `src/time.ts` — JST タイムスタンプ生成
   - `src/vault-path.ts` — `VAULT_PREFIX` の正規化 (`resolveVaultPrefix`, #411)
+  - `src/raw-import.d.ts` — ファイルを文字列として読み込む `*?raw` import の型宣言 (`src/bookmarklet.test.ts` が使用)
 
   新規ユーティリティは責務に応じて該当モジュールに追加すること。どの責務にも属さない場合は新モジュールを切り出す。
 - `wrangler.jsonc` — バインディング / vars。`bucket_name` は `REPLACE_WITH_YOUR_R2_BUCKET_NAME` のプレースホルダのままなので、デプロイ前に書き換えが必須。
 - `client/bookmarklet.js` — Chrome 用ブックマークレットの未 minify 版 (`WORKER_URL` を書き換えて `SECRET` はダミーのまま minify → 手元で `SECRET` を置換 → ブックマーク URL に貼る)。
 - `client/ios-shortcut.md` — iOS ショートカット組み立て手順 (ショートカットファイル自体は配布不可)。
 - `README.md` — エンドユーザ向けセットアップ手順。
-- `HANDOFF.md` — **MVP 時点の引き継ぎ記録（歴史的文書）**。当時の TODO 候補 7 件のうち
-  6 件（URL 重複検知 / 要約モデル切替 / Jina フォールバック / タグ自動付与 / 失敗通知 / テスト）は
-  実装済みで、対応する ADR がある。未着手は観測性のみ。**現在の設計判断の正典は `docs/adr/`**
+- `HANDOFF.md` — **MVP 時点の引き継ぎ記録（歴史的文書）**。当時の TODO 候補 7 件
+  （URL 重複検知 / 要約モデル切替 / Jina フォールバック / タグ自動付与 / 失敗通知 / テスト / 観測性）は
+  すべて実装済み。観測性は ADR 0012 の Workers Logs 構造化イベント（Logpush は不採用）。**現在の設計判断の正典は `docs/adr/`**
   であり、HANDOFF.md を未実装リストとして読まないこと。要約モデル比較 (#16/#17) の
   検証結果と Claude Agent SDK 不採用の経緯は、この文書にしかない情報として今も有効。
 - `.claude/` — Claude Code の共有設定。Stop hook (`hooks/post-stop-check.sh`) が変更範囲に応じて

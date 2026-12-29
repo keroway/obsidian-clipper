@@ -16,7 +16,7 @@
 > | 4 | タグ自動付与 | 実装済み | ADR 0008、`src/tags.ts` |
 > | 5 | 失敗通知 | 実装済み | ADR 0006、`src/notify.ts` |
 > | 6 | テスト | 実装済み | ADR 0001（vitest）、`src/index.test.ts` |
-> | 7 | 観測性 | **未着手** | — |
+> | 7 | 観測性 | 実装済み | ADR 0012（Workers Logs の構造化イベント。Logpush は不採用）、`src/observe.ts` |
 >
 > **現在の設計判断の正典は `docs/adr/`。** この文書を未実装リストとして読まないこと。
 > 一方、要約モデル比較ハーネスの検証結果 (#16 / #17) と Claude Agent SDK を
