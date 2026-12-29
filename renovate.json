@@ -36,6 +36,13 @@
       "groupName": "github-actions"
     },
     {
+      "description": "mise.toml と workflow の bun-version を同じ PR で上げ、ローカルと CI の bun を揃える（github-actions グループより後に置いて上書きする）",
+      "matchManagers": ["mise", "github-actions"],
+      "matchDepNames": ["bun"],
+      "groupName": "bun",
+      "minimumReleaseAge": "3 days"
+    },
+    {
       "description": "bunfig.toml の minimumReleaseAge (3日) と揃え、公開3日未満のバージョンではPRを作らない",
       "matchDatasources": ["npm"],
       "minimumReleaseAge": "3 days"

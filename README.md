@@ -605,8 +605,8 @@ malicious package versions.
 
 - Bun: [`bunfig.toml`](./bunfig.toml) sets
   `[install].minimumReleaseAge = 259200` seconds.
-- npm: [`.npmrc`](./.npmrc) sets `minimum-release-age=4320` minutes. npm
-  11.5.1 or newer is required.
+- npm: [`.npmrc`](./.npmrc) sets `min-release-age=3` days. npm 11.10.0 or
+  newer is required.
 
 Other practices:
 
