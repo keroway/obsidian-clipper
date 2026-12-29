@@ -9,7 +9,7 @@
 #
 # 動作:
 #   1. 変更ファイル（uncommitted + 未 push の commit）を分類する
-#   2. src / package.json / tsconfig.json / biome.json / wrangler(.test).jsonc /
+#   2. src / package.json / tsconfig.json / tsconfig.vitest.json / scripts/tsconfig.json / biome.json / wrangler(.test).jsonc /
 #      vitest.config.ts / bunfig.toml が変わったら biome ci (lint) + tsc --noEmit (typecheck)
 #   3. TS / テスト設定が変わったら vitest (unit)
 #   4. 失敗時は stderr に内容を出力し exit 2 で Claude にフィードバックする
@@ -111,6 +111,8 @@ while IFS= read -r file; do
     || [[ "$file" == client/*.js ]] \
     || [[ "$file" == "package.json" ]] \
     || [[ "$file" == "tsconfig.json" ]] \
+    || [[ "$file" == "tsconfig.vitest.json" ]] \
+    || [[ "$file" == "scripts/tsconfig.json" ]] \
     || [[ "$file" == "biome.json" ]] \
     || [[ "$file" == "wrangler.jsonc" ]] \
     || [[ "$file" == "wrangler.test.jsonc" ]] \
