@@ -628,8 +628,9 @@ Other practices:
   detection (ADR 0011). If a Markdown clip's own frontmatter is included in
   the body, it is embedded as-is under `## 本文` and is not merged with the
   generated frontmatter.
-- Image clips accept PNG/JPEG/GIF/WEBP only; SVG and other file types
-  (including PDF) are rejected with `415` (ADR 0011).
+- Image clips accept PNG/JPEG/GIF/WEBP only; HEIC/HEIF, SVG, and other file
+  types (including PDF) are rejected with `415` (ADR 0011). Convert HEIC/HEIF
+  photos to JPEG before sending them.
 - If `Inbox/.index/urls.json` becomes corrupted, duplicate-detection updates
   are skipped to avoid losing existing history (ADR 0010). Notes still save
   normally. If `NOTIFY_WEBHOOK_URL` is configured, a webhook notification is

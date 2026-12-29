@@ -624,8 +624,9 @@ install 時に age gate を使っています。
   (ADR 0011)。本文に自前の frontmatter が含まれる Markdown を送ると、
   そのまま `## 本文` 配下に埋め込まれ、生成される frontmatter とは
   マージされません。
-- 画像クリップは PNG/JPEG/GIF/WEBP のみ受け付けます。SVG やその他の
-  ファイル形式 (PDF を含む) は `415` で拒否されます (ADR 0011)。
+- 画像クリップは PNG/JPEG/GIF/WEBP のみ受け付けます。HEIC/HEIF、SVG、
+  その他のファイル形式 (PDF を含む) は `415` で拒否されます (ADR 0011)。
+  HEIC/HEIF の写真は JPEG に変換してから送ってください。
 - `Inbox/.index/urls.json` が破損した場合、既存履歴を失わないよう重複検知の
   更新はスキップされます (ADR 0010)。ノート自体は通常通り保存されます。
   `NOTIFY_WEBHOOK_URL` を設定していれば、この書き込みスキップが発生するたびに
